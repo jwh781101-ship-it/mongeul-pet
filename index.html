@@ -45,7 +45,8 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 #petbox{position:relative;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 #petwrap.picked #petbox{transform:translateY(-16px) scale(1.06)}
 #pet{display:block;transform-origin:50% 100%;animation:breathe 2.6s ease-in-out infinite;pointer-events:none;-webkit-user-drag:none}
-#petwrap.walk #pet{animation:bob .46s ease-in-out infinite}
+#petwrap.walk #pet{animation:none}
+#petwrap.walk #shadow{width:60%}
 #petwrap.hop #pet{animation:hop .5s ease-out}
 #petwrap.shake #pet{animation:shake .45s}
 #petwrap.sleeping #pet{animation:breathe 4.4s ease-in-out infinite}
@@ -290,7 +291,7 @@ function sizePet(){const p=P();if(!p)return;const d=DIM[p.id][pose];const s=K0*s
 function drawPet(){const p=P();if(!p)return;pose=curPose();const src=`i_${p.id}_${pose}.png`;if(src!==curSrc){curSrc=src;img.src=src}sizePet();wrap.classList.toggle('sleeping',p.sleeping);$('#sleepLbl').textContent=p.sleeping?'깨우기':'재우기';wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py)}
 const toWorld=(cx,cy)=>{const r=room.getBoundingClientRect();return [(cx-r.left)/Z+camX,(cy-r.top)/Z+camY]};
 function goTo(x,y,speed=120){return new Promise(res=>{if(mv&&mv.res)mv.res(false);if(variant==='lie'){variant='happy';drawPet()}mv={x:clampX(x),y:clampY(y),speed,res}})}
-let vx=0,vy=0,flip=1,ft=1,tilt=0,lastSc=0;const petbox=$('#petbox');
+const WALK={"cloud":[479,380],"cheese":[474,380],"bori":[441,380],"mong":[399,380]};let wd=0,isWalk=false;let vx=0,vy=0,flip=1,ft=1,tilt=0,lastSc=0;const petbox=$('#petbox');
 function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(P()){
     if(lure&&!picked){const dx=lure.x-px,dy=lure.y-py,d=Math.hypot(dx,dy);if(d>95){if(mv&&mv.res&&!mv.lure)mv.res(false);mv={x:clampX(lure.x-dx/d*60),y:clampY(lure.y-dy/d*30),speed:Math.min(300,130+d*.8),lure:true,res:null}}}
@@ -303,10 +304,12 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
     px=clampX(px);py=clampY(py);
     const sp=Math.hypot(vx,vy);
     if(Math.abs(vx)>10)ft=vx<0?-1:1;flip+=(ft-flip)*(1-Math.exp(-dt*14));img.style.scale=flip.toFixed(3)+' 1';
-    const tt=Math.max(-1,Math.min(1,vx/150))*7;tilt+=(tt-tilt)*(1-Math.exp(-dt*8));petbox.style.rotate=tilt.toFixed(2)+'deg';
-    wrap.classList.toggle('walk',sp>8);wrap.style.setProperty('--wb',Math.min(1,sp/100).toFixed(2));
+    
+    const wantWalk=!picked&&!P().sleeping&&(isWalk?sp>7:sp>16);wrap.classList.toggle('walk',wantWalk);
     wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py);
     const s=sc();if(Math.abs(s-lastSc)>.004){lastSc=s;sizePet()}
+    if(wantWalk){isWalk=true;wd+=sp*dt/(12*s);const f=Math.floor(wd)%6,pid=P().id,src='i_w_'+pid+'_'+f+'.png';if(src!==curSrc){curSrc=src;img.src=src}const d=WALK[pid];img.style.width=(d[0]*K0*s)+'px';img.style.height=(d[1]*K0*s)+'px'}
+    else if(isWalk){isWalk=false;curSrc='';drawPet()}
     if(!bgPan&&now-panT>3500){const [tx,ty]=camGoal();const k=1-Math.exp(-dt*2.6);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
     world.style.transform=`translate3d(${-camX*Z}px,${-camY*Z}px,0) scale(${Z})`}
   requestAnimationFrame(frame)}
@@ -481,7 +484,8 @@ function openMore(){sheet('더보기',[['decor','🏠','방 꾸미기','벽지, 
 document.querySelectorAll('#dock .btn').forEach(b=>b.addEventListener('click',()=>{if(!P())return;const a=b.dataset.a;beep(600,.05);({feed:openFeed,play:doPlay,sleep:toggleSleep,game:openGame,more:openMore})[a]()}));
 $('#setBtn').onclick=()=>P()&&openSettings();
 /* start */
-function start(){tickPet();applyRoom();layout();refresh();save();if(!start.on){start.on=true;
+function preloadWalk(){const id=P().id;for(let f=0;f<6;f++){const i=new Image();i.src='i_w_'+id+'_'+f+'.png'}}
+function start(){tickPet();preloadWalk();applyRoom();layout();refresh();save();if(!start.on){start.on=true;
   setInterval(()=>{tickPet();refresh();save()},5000);
   setInterval(think,4500);
   setInterval(autoTalk,9500);
