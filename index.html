@@ -43,14 +43,14 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 #petwrap{position:absolute;bottom:11%;left:50%;transform:translateX(-50%);touch-action:none;z-index:5;cursor:grab}
 #petwrap.picked{z-index:9}
 #petbox{position:relative;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
-#petwrap.picked #petbox{transform:translateY(-34px) rotate(-3deg) scale(1.06)}
+#petwrap.picked #petbox{transform:translateY(-16px) scale(1.06)}
 #pet{display:block;transform-origin:50% 100%;animation:breathe 2.6s ease-in-out infinite;pointer-events:none;-webkit-user-drag:none}
-#petwrap.walk #pet{animation:bob .38s ease-in-out infinite}
+#petwrap.walk #pet{animation:bob .46s ease-in-out infinite}
 #petwrap.hop #pet{animation:hop .5s ease-out}
 #petwrap.shake #pet{animation:shake .45s}
 #petwrap.sleeping #pet{animation:breathe 4.4s ease-in-out infinite}
 @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.975)}}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-12px) rotate(2deg)}}
+@keyframes bob{0%,100%{transform:translateY(0) scale(calc(1 + .05*var(--wb,1)),calc(1 - .05*var(--wb,1)))}50%{transform:translateY(calc(-9%*var(--wb,1))) scale(calc(1 - .03*var(--wb,1)),calc(1 + .04*var(--wb,1)))}}
 @keyframes hop{0%{transform:scale(1.1,.88)}35%{transform:translateY(-30px) scale(.94,1.08)}70%{transform:translateY(0) scale(1.08,.9)}100%{transform:scale(1)}}
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px) rotate(-4deg)}40%{transform:translateX(8px) rotate(4deg)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 #shadow{position:absolute;left:50%;bottom:-6px;width:70%;height:16px;transform:translateX(-50%);background:radial-gradient(#0004,transparent 70%);z-index:-1}
@@ -113,6 +113,7 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 #install button{float:right;border:0;background:#ffb3bd;color:#fff;border-radius:999px;padding:6px 12px;font-weight:800;margin-left:8px}
 @media (max-height:640px){#stats{display:none}}
 /* ===== big world overrides ===== */
+#pet{will-change:transform}
 #app{display:block;padding:0;max-width:none;margin:0;position:fixed;inset:0;height:auto}
 #room{position:absolute;inset:0;margin:0;border-radius:0;box-shadow:none;min-height:0;flex:none;background:#bfe6ff;touch-action:none}
 #world{position:absolute;left:0;top:0;width:2000px;height:1300px;will-change:transform;transform-origin:0 0}
@@ -273,7 +274,7 @@ function decay(p,dt){ // dt seconds
 function sleepDecay(p,dt){p.fun=clamp(p.fun-dt*(100/(20*3600)),8)}
 function tickPet(){const p=P();if(!p)return;const now=Date.now();const dt=Math.max(0,(now-p.t)/1000);p.t=now;const was=p.sleeping;if(was)sleepDecay(p,dt);decay(p,dt);if(was&&!p.sleeping){say(rnd(['푹 잤다! 기운 풀충전!','잘 잤어~ 개운해!']))}}
 /* room */
-const WW=2000,WH=1300,HZ=430,YMAX=1260,XMIN=80,XMAX=WW-80,K0=.5;
+const WW=2000,WH=1300,HZ=430,YMAX=1260,XMIN=80,XMAX=WW-80,K0=.26;
 const room=$('#room'),world=$('#world'),wrap=$('#petwrap'),img=$('#pet'),bub=$('#bubble'),fx=$('#fx'),items=$('#items');
 let Z=1,vw=390,vh=700,camX=0,camY=0,px=500,py=980,pose='happy',variant='happy',busy=false,picked=false,mv=null,lure=null,panT=0,bgPan=false,lastT=performance.now(),curSrc='';
 const clampX=x=>Math.max(XMIN,Math.min(XMAX,x)),clampY=y=>Math.max(HZ+10,Math.min(YMAX,y));
@@ -289,14 +290,23 @@ function sizePet(){const p=P();if(!p)return;const d=DIM[p.id][pose];const s=K0*s
 function drawPet(){const p=P();if(!p)return;pose=curPose();const src=`i_${p.id}_${pose}.png`;if(src!==curSrc){curSrc=src;img.src=src}sizePet();wrap.classList.toggle('sleeping',p.sleeping);$('#sleepLbl').textContent=p.sleeping?'깨우기':'재우기';wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py)}
 const toWorld=(cx,cy)=>{const r=room.getBoundingClientRect();return [(cx-r.left)/Z+camX,(cy-r.top)/Z+camY]};
 function goTo(x,y,speed=120){return new Promise(res=>{if(mv&&mv.res)mv.res(false);if(variant==='lie'){variant='happy';drawPet()}mv={x:clampX(x),y:clampY(y),speed,res}})}
+let vx=0,vy=0,flip=1,ft=1,tilt=0,lastSc=0;const petbox=$('#petbox');
 function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(P()){
-    if(lure&&!picked){const dx=lure.x-px,dy=lure.y-py,d=Math.hypot(dx,dy);if(d>95)mv={x:clampX(lure.x-dx/d*60),y:clampY(lure.y-dy/d*30),speed:Math.min(320,130+d*.9),lure:true}}
-    let moving=false;
-    if(mv&&!picked&&!P().sleeping){const dx=mv.x-px,dy=mv.y-py,d=Math.hypot(dx,dy),st=mv.speed*dt;
-      if(d<=st+1){px=mv.x;py=mv.y;const r=mv.res;mv=null;r&&r(true)}else{px+=dx/d*st;py+=dy/d*st;moving=true;if(Math.abs(dx)>3)img.style.scale=dx<0?'-1 1':'1 1'}}
-    wrap.classList.toggle('walk',moving);
-    wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py);sizePet();
+    if(lure&&!picked){const dx=lure.x-px,dy=lure.y-py,d=Math.hypot(dx,dy);if(d>95){if(mv&&mv.res&&!mv.lure)mv.res(false);mv={x:clampX(lure.x-dx/d*60),y:clampY(lure.y-dy/d*30),speed:Math.min(300,130+d*.8),lure:true,res:null}}}
+    const tgt=(mv&&!picked&&!P().sleeping)?mv:null;
+    if(tgt){const dx=tgt.x-px,dy=tgt.y-py,d=Math.hypot(dx,dy);
+      if(d<4&&Math.hypot(vx,vy)<40){px=tgt.x;py=tgt.y;vx=vy=0;const r=tgt.res;mv=null;r&&r(true)}
+      else{const want=Math.min(tgt.speed,d*3.4+22),ux=dx/(d||1),uy=dy/(d||1),k=1-Math.exp(-dt*7);vx+=(ux*want-vx)*k;vy+=(uy*want-vy)*k;
+        if(Math.hypot(vx,vy)*dt>=d){px=tgt.x;py=tgt.y;vx=vy=0;const r=tgt.res;mv=null;r&&r(true)}else{px+=vx*dt;py+=vy*dt}}
+    }else{const k=1-Math.exp(-dt*9);vx*=1-k;vy*=1-k;if(Math.hypot(vx,vy)<3)vx=vy=0;else if(!picked){px+=vx*dt;py+=vy*dt}}
+    px=clampX(px);py=clampY(py);
+    const sp=Math.hypot(vx,vy);
+    if(Math.abs(vx)>10)ft=vx<0?-1:1;flip+=(ft-flip)*(1-Math.exp(-dt*14));img.style.scale=flip.toFixed(3)+' 1';
+    const tt=Math.max(-1,Math.min(1,vx/150))*7;tilt+=(tt-tilt)*(1-Math.exp(-dt*8));petbox.style.rotate=tilt.toFixed(2)+'deg';
+    wrap.classList.toggle('walk',sp>8);wrap.style.setProperty('--wb',Math.min(1,sp/100).toFixed(2));
+    wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py);
+    const s=sc();if(Math.abs(s-lastSc)>.004){lastSc=s;sizePet()}
     if(!bgPan&&now-panT>3500){const [tx,ty]=camGoal();const k=1-Math.exp(-dt*2.6);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
     world.style.transform=`translate3d(${-camX*Z}px,${-camY*Z}px,0) scale(${Z})`}
   requestAnimationFrame(frame)}
