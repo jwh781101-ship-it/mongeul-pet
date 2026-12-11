@@ -274,7 +274,7 @@ function decay(p,dt){ // dt seconds
 function sleepDecay(p,dt){p.fun=clamp(p.fun-dt*(100/(20*3600)),8)}
 function tickPet(){const p=P();if(!p)return;const now=Date.now();const dt=Math.max(0,(now-p.t)/1000);p.t=now;const was=p.sleeping;if(was)sleepDecay(p,dt);decay(p,dt);if(was&&!p.sleeping){say(rnd(['푹 잤다! 기운 풀충전!','잘 잤어~ 개운해!']))}}
 /* room */
-const WW=2000,WH=1300,HZ=430,YMAX=1260,XMIN=80,XMAX=WW-80,K0=.26;
+const WW=2000,WH=1300,HZ=430,YMAX=1260,XMIN=80,XMAX=WW-80,K0=.15;
 const room=$('#room'),world=$('#world'),wrap=$('#petwrap'),img=$('#pet'),bub=$('#bubble'),fx=$('#fx'),items=$('#items');
 let Z=1,vw=390,vh=700,camX=0,camY=0,px=500,py=980,pose='happy',variant='happy',busy=false,picked=false,mv=null,lure=null,panT=0,bgPan=false,lastT=performance.now(),curSrc='';
 const clampX=x=>Math.max(XMIN,Math.min(XMAX,x)),clampY=y=>Math.max(HZ+10,Math.min(YMAX,y));
