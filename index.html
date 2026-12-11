@@ -115,6 +115,7 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 @media (max-height:640px){#stats{display:none}}
 /* ===== big world overrides ===== */
 #pet{will-change:transform}
+#pet2{position:absolute;left:0;top:0;opacity:0;pointer-events:none;-webkit-user-drag:none}
 #app{display:block;padding:0;max-width:none;margin:0;position:fixed;inset:0;height:auto}
 #room{position:absolute;inset:0;margin:0;border-radius:0;box-shadow:none;min-height:0;flex:none;background:#bfe6ff;touch-action:none}
 #world{position:absolute;left:0;top:0;width:2000px;height:1300px;will-change:transform;transform-origin:0 0}
@@ -168,7 +169,7 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
       <div id="win"><div class="stars"></div><div class="cloud" style="animation-delay:-8s"></div><div class="cloud" style="top:48%;animation-delay:-26s;transform:scale(.7)"></div></div>
       <div id="base"></div><div id="floor"></div><div id="rug"></div>
       <div id="scenery"></div><div id="props"></div><div id="items"></div>
-      <div id="petwrap"><div id="bubble"></div><div id="petbox"><img id="pet" alt="" draggable="false"><div id="shadow"></div></div></div>
+      <div id="petwrap"><div id="bubble"></div><div id="petbox"><img id="pet" alt="" draggable="false"><img id="pet2" alt="" draggable="false"><div id="shadow"></div></div></div>
       <div id="night"></div>
     </div>
     <div id="fx"></div>
@@ -291,7 +292,7 @@ function sizePet(){const p=P();if(!p)return;const d=DIM[p.id][pose];const s=K0*s
 function drawPet(){const p=P();if(!p)return;pose=curPose();const src=`i_${p.id}_${pose}.png`;if(src!==curSrc){curSrc=src;img.src=src}sizePet();wrap.classList.toggle('sleeping',p.sleeping);$('#sleepLbl').textContent=p.sleeping?'깨우기':'재우기';wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py)}
 const toWorld=(cx,cy)=>{const r=room.getBoundingClientRect();return [(cx-r.left)/Z+camX,(cy-r.top)/Z+camY]};
 function goTo(x,y,speed=120){return new Promise(res=>{if(mv&&mv.res)mv.res(false);if(variant==='lie'){variant='happy';drawPet()}mv={x:clampX(x),y:clampY(y),speed,res}})}
-const WALK={"cloud":[479,380],"cheese":[474,380],"bori":[441,380],"mong":[399,380]};let wd=0,isWalk=false;let vx=0,vy=0,flip=1,ft=1,tilt=0,lastSc=0;const petbox=$('#petbox');
+const WALK={"cloud":[479,380],"cheese":[474,380],"bori":[441,380],"mong":[399,380]};let wd=0,isWalk=false;let vx=0,vy=0,flip=1,ft=1,tilt=0,lastSc=0;const petbox=$('#petbox'),img2=$('#pet2');let curSrc2='';const APP_VER='v3-walk';
 function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(P()){
     if(lure&&!picked){const dx=lure.x-px,dy=lure.y-py,d=Math.hypot(dx,dy);if(d>95){if(mv&&mv.res&&!mv.lure)mv.res(false);mv={x:clampX(lure.x-dx/d*60),y:clampY(lure.y-dy/d*30),speed:Math.min(300,130+d*.8),lure:true,res:null}}}
@@ -308,8 +309,8 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
     const wantWalk=!picked&&!P().sleeping&&(isWalk?sp>7:sp>16);wrap.classList.toggle('walk',wantWalk);
     wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py);
     const s=sc();if(Math.abs(s-lastSc)>.004){lastSc=s;sizePet()}
-    if(wantWalk){isWalk=true;wd+=sp*dt/(12*s);const f=Math.floor(wd)%6,pid=P().id,src='i_w_'+pid+'_'+f+'.png';if(src!==curSrc){curSrc=src;img.src=src}const d=WALK[pid];img.style.width=(d[0]*K0*s)+'px';img.style.height=(d[1]*K0*s)+'px'}
-    else if(isWalk){isWalk=false;curSrc='';drawPet()}
+    if(wantWalk){isWalk=true;wd+=sp*dt/(12*s);const fl=Math.floor(wd),f=fl%6,fr=wd-fl,pid=P().id,src='i_w_'+pid+'_'+f+'.png',src2='i_w_'+pid+'_'+((f+1)%6)+'.png';if(src!==curSrc){curSrc=src;img.src=src}if(src2!==curSrc2){curSrc2=src2;img2.src=src2}const d=WALK[pid],w=(d[0]*K0*s)+'px',hh=(d[1]*K0*s)+'px';img.style.width=w;img.style.height=hh;img2.style.width=w;img2.style.height=hh;img2.style.scale=img.style.scale;img2.style.opacity=fr.toFixed(2)}
+    else if(isWalk){isWalk=false;curSrc='';curSrc2='';img2.style.opacity=0;drawPet()}
     if(!bgPan&&now-panT>3500){const [tx,ty]=camGoal();const k=1-Math.exp(-dt*2.6);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
     world.style.transform=`translate3d(${-camX*Z}px,${-camY*Z}px,0) scale(${Z})`}
   requestAnimationFrame(frame)}
@@ -476,7 +477,7 @@ async function photo(){const p=P();const c=document.createElement('canvas');c.wi
 function openSettings(){const p=P();sheet('설정 ⚙️',`<div class="food-row"><div class="m"><b>소리</b><div>효과음 켜기/끄기</div></div><button class="pill ${S.sound?'green':'gray'}" id="snd">${S.sound?'켜짐':'꺼짐'}</button></div>
  <div class="food-row"><div class="m"><b>이름 바꾸기</b><div>${p.name}</div></div><button class="pill" id="rn">바꾸기</button></div>
  <div class="food-row"><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
- <div style="font-size:13px;color:#8a6a5a;line-height:1.5;margin-top:8px">기록은 이 기기 안에만 저장돼요. 홈 화면에 추가해서 쓰면 앱처럼 열려요.</div>`,()=>{
+ <div style="font-size:13px;color:#8a6a5a;line-height:1.5;margin-top:8px">기록은 이 기기 안에만 저장돼요. (버전 ${APP_VER}) 홈 화면에 추가해서 쓰면 앱처럼 열려요.</div>`,()=>{
   $('#snd').onclick=()=>{S.sound=!S.sound;save();openSettings()};$('#rn').onclick=()=>{const n=prompt('새 이름을 입력해요',p.name);if(n&&n.trim()){p.name=n.trim().slice(0,8);save();refresh();closeSheet()}};
   $('#rs').onclick=()=>{if(confirm('정말 처음부터 다시 시작할까요?')){localStorage.removeItem('mongeul_v1');location.reload()}}})}
 function openMore(){sheet('더보기',[['decor','🏠','방 꾸미기','벽지, 바닥, 소품을 바꿔요'],['adopt','🐾','친구들','다른 친구를 입양해요'],['photo','📸','사진 찍기','지금 모습을 이미지로 저장해요'],['attend','📅','출석체크',canAttend()?'오늘 선물이 기다려요!':'오늘은 이미 받았어요']].map(([k,e,n,d])=>'<div class="food-row"><div class="e">'+e+'</div><div class="m"><b>'+n+'</b><div>'+d+'</div></div><button class="pill" data-m="'+k+'">열기</button></div>').join(''),()=>{document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;closeSheet();setTimeout(()=>({decor:()=>openDecor('wall'),adopt:openAdopt,photo,attend:openAttend})[k](),320)})})}
