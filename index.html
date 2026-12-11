@@ -31,8 +31,8 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 #base{position:absolute;left:0;right:0;top:calc(62% - 7px);height:9px;background:#fff8ee;box-shadow:0 1px 0 #0002}
 #win{position:absolute;left:50%;top:9%;width:34%;height:34%;transform:translateX(-50%);border:6px solid #fff;border-radius:16px;box-shadow:0 2px 6px #0003;overflow:hidden;background:linear-gradient(#9fd8ff,#d8f2ff)}
 #win.night{background:linear-gradient(#1b2a5c,#46508f)}
-#win .st{position:absolute;inset:0;opacity:0;transition:opacity .6s;background-image:radial-gradient(#fff 1.2px,transparent 1.6px);background-size:22px 18px}
-#win.night .st{opacity:.9}
+#win .stars-old{position:absolute;inset:0;opacity:0;transition:opacity .6s;background-image:radial-gradient(#fff 1.2px,transparent 1.6px);background-size:22px 18px}
+#win.night .stars-old{opacity:.9}
 #win:before{content:'';position:absolute;left:50%;top:0;bottom:0;width:4px;background:#fff;transform:translateX(-50%);z-index:2}
 #win:after{content:'';position:absolute;top:50%;left:0;right:0;height:4px;background:#fff;z-index:2}
 .cloud{position:absolute;top:18%;width:34px;height:12px;background:#fff;border-radius:10px;animation:drift 40s linear infinite;opacity:.9}
@@ -54,8 +54,8 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 @keyframes hop{0%{transform:scale(1.1,.88)}35%{transform:translateY(-30px) scale(.94,1.08)}70%{transform:translateY(0) scale(1.08,.9)}100%{transform:scale(1)}}
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px) rotate(-4deg)}40%{transform:translateX(8px) rotate(4deg)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 #shadow{position:absolute;left:50%;bottom:-6px;width:70%;height:16px;transform:translateX(-50%);background:radial-gradient(#0004,transparent 70%);z-index:-1}
-#bubble{position:absolute;left:50%;bottom:100%;background:#fff;border-radius:18px;padding:9px 14px;font-size:16px;font-weight:700;line-height:1.35;box-shadow:0 3px 0 #e8c9a0;width:max-content;max-width:210px;min-width:60px;text-align:center;pointer-events:none;opacity:0;transform:translateX(-50%) scale(.7);transform-origin:50% 100%;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1);margin-bottom:6px;z-index:10;word-break:keep-all}
-#bubble.on{opacity:1;transform:translateX(-50%) scale(1)}
+#bubble{position:absolute;left:50%;bottom:100%;background:#fff;border-radius:18px;padding:9px 14px;font-size:16px;font-weight:700;line-height:1.35;box-shadow:0 3px 0 #e8c9a0;width:max-content;max-width:210px;min-width:60px;text-align:center;pointer-events:none;opacity:0;transform:translateX(-50%) scale(calc(var(--iz,1)*.7));transform-origin:50% 100%;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1);margin-bottom:6px;z-index:10;word-break:keep-all}
+#bubble.on{opacity:1;transform:translateX(-50%) scale(var(--iz,1))}
 #bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#fff}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden}
 .heart{position:absolute;font-size:30px;pointer-events:auto;animation:rise 1.1s ease-out forwards;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #0003)}
@@ -64,7 +64,7 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 @keyframes hover{0%,100%{transform:translate(-50%,-48px) scale(1)}50%{transform:translate(-50%,-58px) scale(1.12)}}
 .fly{position:absolute;font-size:28px;transition:all .55s cubic-bezier(.5,0,.8,.4);transform:translate(-50%,-50%)}
 .food{position:absolute;font-size:44px;transform:translate(-50%,-50%);transition:top .6s cubic-bezier(.4,0,.8,.6)}
-.toy{position:absolute;font-size:40px;transform:translate(-50%,-50%);transition:left .55s ease-in-out,top .55s ease-in-out}
+.toy{position:absolute;font-size:70px;transform:translate(-50%,-50%);transition:left .55s ease-in-out,top .55s ease-in-out}
 #night{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#ffe7a822,#2a2f7a88 85%);opacity:0;transition:opacity .8s;pointer-events:none;z-index:3;mix-blend-mode:multiply}
 #night.on{opacity:1}
 #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px 4px}
@@ -112,38 +112,80 @@ html,body{margin:0;height:100%;background:#ffe9c9;font-family:-apple-system,Blin
 #install{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 4px 14px #0003;z-index:70;font-size:15px;font-weight:700;display:none;max-width:540px;margin:0 auto;line-height:1.45}
 #install button{float:right;border:0;background:#ffb3bd;color:#fff;border-radius:999px;padding:6px 12px;font-weight:800;margin-left:8px}
 @media (max-height:640px){#stats{display:none}}
+/* ===== big world overrides ===== */
+#app{display:block;padding:0;max-width:none;margin:0;position:fixed;inset:0;height:auto}
+#room{position:absolute;inset:0;margin:0;border-radius:0;box-shadow:none;min-height:0;flex:none;background:#bfe6ff;touch-action:none}
+#world{position:absolute;left:0;top:0;width:2000px;height:1300px;will-change:transform;transform-origin:0 0}
+#sky{position:absolute;left:1000px;top:0;width:1000px;height:440px;background:linear-gradient(#8fd2ff,#e6f7ff);overflow:hidden;transition:background .6s}
+#sky.night{background:linear-gradient(#1b2a5c,#4a5594)}
+#sky.night:after{content:'';position:absolute;inset:0;background-image:radial-gradient(#fff 1.4px,transparent 1.8px);background-size:60px 46px;opacity:.8}
+#sun{position:absolute;right:110px;top:60px;font-size:100px;line-height:1}
+#grass{position:absolute;left:1000px;top:400px;width:1000px;height:900px;background:repeating-linear-gradient(90deg,#0000 0 24px,#0000000d 24px 26px),linear-gradient(#9bdc7e,#7ec86a);box-shadow:inset 8px 0 10px -8px #0004,inset 0 10px 12px -8px #0003}
+#wall{inset:auto;left:0;top:0;width:1000px;height:420px}
+#floor{inset:auto;left:0;top:420px;width:1000px;height:880px}
+#base{left:0;right:auto;width:1000px;top:413px}
+#edge{position:absolute;left:990px;top:0;width:20px;height:430px;background:linear-gradient(90deg,#d9b48a,#f6e2c6,#d9b48a);box-shadow:0 0 6px #0004;z-index:1}
+#win{left:500px;top:70px;width:300px;height:250px;transform:translateX(-50%)}
+#win .stars{position:absolute;inset:0;opacity:0;transition:opacity .6s;background-image:radial-gradient(#fff 1.2px,transparent 1.6px);background-size:22px 18px}
+#win.night .stars{opacity:.9}
+#rug{left:500px;top:900px;width:560px;height:210px;transform:translateX(-50%)}
+#scenery,#props,#items{position:absolute;inset:0;pointer-events:none}
+.prop{transform:translate(-50%,-100%)}
+.pond{position:absolute;left:1480px;top:960px;width:440px;height:170px;border-radius:50%;background:radial-gradient(#bfeaff,#6cc3ee);box-shadow:inset 0 0 0 8px #ffffff66,0 3px 0 #0002;z-index:5}
+.bf{position:absolute;font-size:56px;animation:flt 5s ease-in-out infinite;z-index:3000}
+@keyframes flt{0%,100%{transform:translate(0,0) rotate(-8deg)}50%{transform:translate(70px,-44px) rotate(10deg)}}
+#petwrap{bottom:auto;left:500px;top:980px;transform:translate(-50%,-100%)}
+#night{position:absolute;inset:0;z-index:2;background:linear-gradient(#2a2f7a66,#2a2f7a55);mix-blend-mode:multiply;pointer-events:none;opacity:0;transition:opacity .8s}
+#night.on{opacity:1}
+.food,.toy{z-index:3000}.food{font-size:70px}
+.toy{position:absolute;font-size:40px;transform:translate(-50%,-50%);transition:left .6s ease-out,top .6s cubic-bezier(.3,1.5,.6,1)}
+.ring{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;border:5px solid #ff9aa8;background:#ff9aa833;animation:pulse 1s ease-in-out infinite;pointer-events:none}
+@keyframes pulse{0%,100%{transform:scale(.85)}50%{transform:scale(1.1)}}
+.paw{position:absolute;font-size:28px;transform:translate(-50%,-50%);animation:pawf .8s forwards;pointer-events:none}
+@keyframes pawf{from{opacity:1;transform:translate(-50%,-50%) scale(.6)}to{opacity:0;transform:translate(-50%,-110%) scale(1.3)}}
+#hud{position:absolute;left:0;right:0;top:0;z-index:30;padding-top:env(safe-area-inset-top);pointer-events:none;background:linear-gradient(#ffe9c9d9,#ffe9c900)}
+#hud>*{pointer-events:auto}
+#top{padding:8px 12px 4px}
+#nameRow{padding:2px 14px 4px}
+#stats{display:grid!important;padding:2px 12px 12px;gap:6px}
+.st{padding:3px 8px;font-size:11px}
+.st .bar{height:6px;margin-top:2px}
+#dock{position:absolute;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:22px 10px calc(10px + env(safe-area-inset-bottom));max-width:600px;margin:0 auto;background:linear-gradient(#ffe9c900,#ffe9c9e6 45%)}
+.btn{padding:7px 0 5px;font-size:12px;border-radius:16px}
+.btn b{font-size:24px}
+.btn .dot{right:8px}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="top">
-    <div class="chip" id="cookieChip">🍪 <b id="cookies">0</b></div>
-    <div class="chip" id="heartChip">💗 <b id="hearts">0</b></div>
-    <div class="sp"></div>
-    <button class="round" id="setBtn" aria-label="설정">⚙️</button>
-  </div>
-  <div id="nameRow"><span id="petName"></span><span id="lv">Lv.1</span><div id="xpbar"><i></i></div></div>
   <section id="room">
-    <div id="wall"></div>
-    <div id="win"><div class="st"></div><div class="cloud" style="animation-delay:-8s"></div><div class="cloud" style="top:48%;animation-delay:-26s;transform:scale(.7)"></div></div>
-    <div id="base"></div><div id="floor"></div><div id="rug"></div><div id="props"></div>
-    <div id="petwrap"><div id="bubble"></div><div id="petbox"><img id="pet" alt="" draggable="false"><div id="shadow"></div></div></div>
-    <div id="fx"></div><div id="night"></div>
+    <div id="world">
+      <div id="sky"><div class="cloud" style="top:20%;animation-delay:-5s"></div><div class="cloud" style="top:44%;animation-delay:-22s;transform:scale(.7)"></div><div class="cloud" style="top:8%;animation-delay:-35s;transform:scale(1.2)"></div><div id="sun">☀️</div></div>
+      <div id="grass"></div>
+      <div id="wall"></div><div id="edge"></div>
+      <div id="win"><div class="stars"></div><div class="cloud" style="animation-delay:-8s"></div><div class="cloud" style="top:48%;animation-delay:-26s;transform:scale(.7)"></div></div>
+      <div id="base"></div><div id="floor"></div><div id="rug"></div>
+      <div id="scenery"></div><div id="props"></div><div id="items"></div>
+      <div id="petwrap"><div id="bubble"></div><div id="petbox"><img id="pet" alt="" draggable="false"><div id="shadow"></div></div></div>
+      <div id="night"></div>
+    </div>
+    <div id="fx"></div>
   </section>
-  <div id="stats">
-    <div class="st">🍖 배고픔<div class="bar"><i id="bH" style="background:#ffa24d"></i></div></div>
-    <div class="st">💛 즐거움<div class="bar"><i id="bF" style="background:#ffd84d"></i></div></div>
-    <div class="st">⚡ 기운<div class="bar"><i id="bE" style="background:#7fd1a0"></i></div></div>
+  <div id="hud">
+    <div id="top"><div class="chip" id="cookieChip">🍪 <b id="cookies">0</b></div><div class="chip" id="heartChip">💗 <b id="hearts">0</b></div><div class="sp"></div><button class="round" id="setBtn" aria-label="설정">⚙️</button></div>
+    <div id="nameRow"><span id="petName"></span><span id="lv">Lv.1</span><div id="xpbar"><i></i></div></div>
+    <div id="stats">
+      <div class="st">🍖 배고픔<div class="bar"><i id="bH" style="background:#ffa24d"></i></div></div>
+      <div class="st">💛 즐거움<div class="bar"><i id="bF" style="background:#ffd84d"></i></div></div>
+      <div class="st">⚡ 기운<div class="bar"><i id="bE" style="background:#7fd1a0"></i></div></div>
+    </div>
   </div>
   <nav id="dock">
     <button class="btn" data-a="feed"><b>🍖</b>밥주기</button>
     <button class="btn" data-a="play"><b>🧶</b>놀아주기</button>
     <button class="btn" data-a="sleep"><b>😴</b><span id="sleepLbl">재우기</span></button>
     <button class="btn" data-a="game"><b>🎮</b>간식게임</button>
-    <button class="btn" data-a="decor"><b>🏠</b>꾸미기</button>
-    <button class="btn" data-a="adopt"><b>🐾</b>친구들</button>
-    <button class="btn" data-a="photo"><b>📸</b>사진</button>
-    <button class="btn" data-a="attend"><b>📅</b>출석<i class="dot" id="attDot"></i></button>
+    <button class="btn" data-a="more"><b>✨</b>더보기<i class="dot" id="attDot"></i></button>
   </nav>
 </div>
 <div id="sheetBg"></div><div id="sheet"></div><div id="toast"></div>
@@ -231,14 +273,43 @@ function decay(p,dt){ // dt seconds
 function sleepDecay(p,dt){p.fun=clamp(p.fun-dt*(100/(20*3600)),8)}
 function tickPet(){const p=P();if(!p)return;const now=Date.now();const dt=Math.max(0,(now-p.t)/1000);p.t=now;const was=p.sleeping;if(was)sleepDecay(p,dt);decay(p,dt);if(was&&!p.sleeping){say(rnd(['푹 잤다! 기운 풀충전!','잘 잤어~ 개운해!']))}}
 /* room */
-const room=$('#room'),wrap=$('#petwrap'),img=$('#pet'),bub=$('#bubble'),fx=$('#fx');
-let K=.5,RW=380,RH=380,px=190,pose='happy',variant='happy',busy=false,picked=false,walking=false;
-function layout(){const r=room.getBoundingClientRect();RW=r.width;RH=r.height;K=Math.min(RW/760,RH/700);drawPet();if(!picked&&!walking)setX(Math.min(Math.max(px,RW*.2),RW*.8),0)}
-function setX(x,sec){px=x;wrap.style.transition=sec?`left ${sec}s linear`:'none';wrap.style.left=x+'px'}
-function curPose(){const p=P();if(p.sleeping)return 'sleep';if(Math.min(p.hunger,p.fun,p.energy)<25)return 'sulk';return variant==='lie'&&p.energy<85?'lie':'happy'}
-function drawPet(){const p=P();if(!p)return;const np=curPose();const d=DIM[p.id][np];if(np!==pose||!img.src){pose=np}
-  img.src=`i_${p.id}_${np}.png`;img.style.width=(d[0]*K)+'px';img.style.height=(d[1]*K)+'px';wrap.classList.toggle('sleeping',p.sleeping);$('#sleepLbl').textContent=p.sleeping?'깨우기':'재우기';
-  bub.style.bottom='100%'}
+const WW=2000,WH=1300,HZ=430,YMAX=1260,XMIN=80,XMAX=WW-80,K0=.5;
+const room=$('#room'),world=$('#world'),wrap=$('#petwrap'),img=$('#pet'),bub=$('#bubble'),fx=$('#fx'),items=$('#items');
+let Z=1,vw=390,vh=700,camX=0,camY=0,px=500,py=980,pose='happy',variant='happy',busy=false,picked=false,mv=null,lure=null,panT=0,bgPan=false,lastT=performance.now(),curSrc='';
+const clampX=x=>Math.max(XMIN,Math.min(XMAX,x)),clampY=y=>Math.max(HZ+10,Math.min(YMAX,y));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sc=()=>.72+.5*(py-HZ)/(YMAX-HZ);
+function clampCam(x,y){const mx=WW-vw,my=WH-vh;return [mx<0?mx/2:Math.max(0,Math.min(mx,x)),my<0?my/2:Math.max(0,Math.min(my,y))]}
+function camGoal(){return clampCam(px-vw/2,py-90-vh/2+10)}
+function snapCam(){[camX,camY]=camGoal();world.style.transform=`translate3d(${-camX*Z}px,${-camY*Z}px,0) scale(${Z})`}
+function layout(){const r=room.getBoundingClientRect();Z=Math.min(1,Math.max(r.height/WH*1.12,r.width/WW,.5));vw=r.width/Z;vh=r.height/Z;world.style.setProperty('--iz',(1/Z).toFixed(3));snapCam();drawPet()}
+function placePet(){px=500;py=980;mv=null;lure=null;snapCam();drawPet()}
+function curPose(){const p=P();if(p.sleeping)return 'sleep';if(Math.min(p.hunger,p.fun,p.energy)<25)return 'sulk';return variant==='lie'?'lie':'happy'}
+function sizePet(){const p=P();if(!p)return;const d=DIM[p.id][pose];const s=K0*sc();img.style.width=(d[0]*s)+'px';img.style.height=(d[1]*s)+'px'}
+function drawPet(){const p=P();if(!p)return;pose=curPose();const src=`i_${p.id}_${pose}.png`;if(src!==curSrc){curSrc=src;img.src=src}sizePet();wrap.classList.toggle('sleeping',p.sleeping);$('#sleepLbl').textContent=p.sleeping?'깨우기':'재우기';wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py)}
+const toWorld=(cx,cy)=>{const r=room.getBoundingClientRect();return [(cx-r.left)/Z+camX,(cy-r.top)/Z+camY]};
+function goTo(x,y,speed=120){return new Promise(res=>{if(mv&&mv.res)mv.res(false);if(variant==='lie'){variant='happy';drawPet()}mv={x:clampX(x),y:clampY(y),speed,res}})}
+function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(P()){
+    if(lure&&!picked){const dx=lure.x-px,dy=lure.y-py,d=Math.hypot(dx,dy);if(d>95)mv={x:clampX(lure.x-dx/d*60),y:clampY(lure.y-dy/d*30),speed:Math.min(320,130+d*.9),lure:true}}
+    let moving=false;
+    if(mv&&!picked&&!P().sleeping){const dx=mv.x-px,dy=mv.y-py,d=Math.hypot(dx,dy),st=mv.speed*dt;
+      if(d<=st+1){px=mv.x;py=mv.y;const r=mv.res;mv=null;r&&r(true)}else{px+=dx/d*st;py+=dy/d*st;moving=true;if(Math.abs(dx)>3)img.style.scale=dx<0?'-1 1':'1 1'}}
+    wrap.classList.toggle('walk',moving);
+    wrap.style.left=px+'px';wrap.style.top=py+'px';wrap.style.zIndex=10+Math.round(py);sizePet();
+    if(!bgPan&&now-panT>3500){const [tx,ty]=camGoal();const k=1-Math.exp(-dt*2.6);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
+    world.style.transform=`translate3d(${-camX*Z}px,${-camY*Z}px,0) scale(${Z})`}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+/* scenery */
+(function(){let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;let h='';
+  [[1140,560,190],[1900,540,210],[1500,500,150],[1930,1180,190],[1080,1240,140],[1650,640,130]].forEach(([x,y,s])=>h+='<div class="prop" style="left:'+x+'px;top:'+y+'px;font-size:'+s+'px;z-index:'+(10+y)+'">🌳</div>');
+  for(let i=0;i<46;i++){const x=1060+R()*880,y=520+R()*720,s=30+R()*18;h+='<div class="prop" style="left:'+(x|0)+'px;top:'+(y|0)+'px;font-size:'+(s|0)+'px;z-index:'+(10+(y|0))+'">'+['🌷','🌼','🌸','🌻','🍀'][i%5]+'</div>'}
+  h+='<div class="prop" style="left:170px;top:700px;font-size:140px;z-index:710">🛏️</div><div class="prop" style="left:860px;top:640px;font-size:80px;z-index:650">🥣</div><div class="prop" style="left:820px;top:1180px;font-size:90px;z-index:1190">🧸</div><div class="prop" style="left:300px;top:1220px;font-size:80px;z-index:1230">🎾</div>';
+  h+='<div class="pond"></div><div class="prop" style="left:1600px;top:1030px;font-size:60px;z-index:900">🦆</div><div class="prop" style="left:1720px;top:1060px;font-size:50px;z-index:900">🪷</div>';
+  h+='<div class="prop" style="left:1300px;top:840px;font-size:100px;z-index:850">🪑</div><div class="prop" style="left:1180px;top:1060px;font-size:74px;z-index:1070">🧺</div>';
+  h+='<div class="bf" style="left:1250px;top:700px">🦋</div><div class="bf" style="left:1700px;top:780px;animation-delay:-2s">🦋</div><div class="bf" style="left:1450px;top:620px;animation-delay:-3.5s">🐝</div>';
+  $('#scenery').innerHTML=h})();
 function refresh(){const p=P();if(!p)return;$('#cookies').textContent=S.cookies;$('#hearts').textContent=S.hearts;$('#petName').textContent=p.name;$('#lv').textContent='Lv.'+p.lv;
   $('#xpbar i').style.width=(clamp(p.xp/lvNeed(p.lv)*100))+'%';$('#bH').style.width=p.hunger+'%';$('#bF').style.width=p.fun+'%';$('#bE').style.width=p.energy+'%';
   const np=curPose();if(np!==pose)drawPet();$('#attDot').style.display=canAttend()?'block':'none'}
@@ -264,45 +335,77 @@ function talkPool(){const p=P(),h=new Date().getHours(),d=new Date().getDay();le
   pool.push(...PETS[p.id].lines,...PETS[p.id].lines);return pool}
 function autoTalk(){if(!P()||busy||picked||document.hidden||$('#sheet').classList.contains('on')||$('#game').classList.contains('on'))return;say(rnd(talkPool()))}
 /* wander */
-function wander(){const p=P();if(!p||busy||picked||p.sleeping||$('#sheet').classList.contains('on')||$('#game').classList.contains('on'))return;
-  if(Math.random()<.3){variant=variant==='lie'?'happy':(p.energy<85?'lie':'happy');drawPet();return}
-  const nx=RW*(.2+Math.random()*.6);const dist=Math.abs(nx-px);if(dist<40)return;const sec=dist/70;walking=true;wrap.classList.add('walk');img.style.transform='';
-  variant='happy';drawPet();img.style.marginLeft='0';setX(nx,sec);setTimeout(()=>{walking=false;wrap.classList.remove('walk')},sec*1000)}
-/* pointer interaction */
+function think(){const p=P();if(!p||busy||picked||lure||mv||p.sleeping||document.hidden||$('#sheet').classList.contains('on')||$('#game').classList.contains('on'))return;
+  const r=Math.random();
+  if(variant==='lie'){if(r<.5){variant='happy';drawPet()}return}
+  if(r<.45){goTo(XMIN+Math.random()*(XMAX-XMIN),HZ+30+Math.random()*(YMAX-HZ-40),100)}
+  else if(r<.65){const tx=camX+vw/2+(Math.random()*160-80),ty=camY+vh*.62;goTo(tx,ty,160).then(ok=>{if(!ok)return;anim('hop',500);say(rnd(['나 여기 왔어! 놀자!','나 보러 온 거 맞지?','같이 놀아 줘~','쓰다듬어 줘!']));spawnHeart()})}
+  else if(r<.8){variant='lie';drawPet();setTimeout(()=>{if(variant==='lie'&&P()&&!P().sleeping){variant='happy';drawPet()}},6000+Math.random()*4000)}
+  else if(r<.93){const sp=rnd([[500,940,'러그 위가 제일 포근해'],[500,480,'창밖 구경 중~'],[1600,1040,'연못에 오리가 있어!'],[1400,640,'꽃 냄새 좋다~'],[1800,560,'나무 그늘 시원하다'],[1300,860,'벤치에 앉아 볼까?']]);goTo(sp[0]+Math.random()*60-30,sp[1],105).then(ok=>{if(ok)say(sp[2])})}
+  else{anim('hop',500)}}
+/* pointer interaction: pet */
 let pd=null;
-wrap.addEventListener('pointerdown',e=>{e.preventDefault();if(busy)return;const p=P();wrap.setPointerCapture(e.pointerId);
-  pd={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,path:0,t:Date.now(),pick:false,lastRub:0};
-  pd.timer=setTimeout(()=>{if(pd&&pd.moved<14){pd.pick=true;picked=true;wrap.classList.add('picked');wrap.style.transition='none';walking=false;wrap.classList.remove('walk');say(rnd(GENERAL.pick));beep(520,.1)}},420)});
-wrap.addEventListener('pointermove',e=>{if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;const d=Math.hypot(dx,dy);pd.moved+=d;pd.path+=d;pd.x=e.clientX;pd.y=e.clientY;
-  if(pd.pick){const rr=room.getBoundingClientRect();let nx=e.clientX-rr.left;nx=Math.max(RW*.12,Math.min(RW*.88,nx));px=nx;wrap.style.left=nx+'px';return}
-  if(pd.moved>14&&!pd.pick){clearTimeout(pd.timer);if(pd.path>110){pd.path=0;const p=P();if(p.sleeping)return;spawnHeart();gainXP(1);p.fun=clamp(p.fun+2);beep(700+Math.random()*200,.05);if(Math.random()<.35)say(rnd(GENERAL.rub));anim('hop',500);refresh()}}});
-function endPd(e){if(!pd)return;clearTimeout(pd.timer);const wasPick=pd.pick,moved=pd.moved;pd=null;
+wrap.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(busy)return;wrap.setPointerCapture(e.pointerId);
+  pd={x:e.clientX,y:e.clientY,moved:0,path:0,pick:false};
+  pd.timer=setTimeout(()=>{if(pd&&pd.moved<14){pd.pick=true;picked=true;mv=null;lure=null;wrap.classList.add('picked');say(rnd(GENERAL.pick));beep(520,.1)}},420)});
+wrap.addEventListener('pointermove',e=>{if(!pd)return;const d=Math.hypot(e.clientX-pd.x,e.clientY-pd.y);pd.moved+=d;pd.path+=d;pd.x=e.clientX;pd.y=e.clientY;
+  if(pd.pick){const [wx,wy]=toWorld(e.clientX,e.clientY);px=clampX(wx);py=clampY(wy+30);return}
+  if(pd.moved>14){clearTimeout(pd.timer);if(pd.path>110){pd.path=0;const p=P();if(p.sleeping)return;spawnHeart();gainXP(1);p.fun=clamp(p.fun+2);beep(700+Math.random()*200,.05);if(Math.random()<.35)say(rnd(GENERAL.rub));anim('hop',500);refresh()}}});
+function endPd(){if(!pd)return;clearTimeout(pd.timer);const wasPick=pd.pick,moved=pd.moved;pd=null;
   if(wasPick){picked=false;wrap.classList.remove('picked');say(rnd(GENERAL.drop));anim('hop',500);pop();return}
   if(moved<14)tapPet()}
 wrap.addEventListener('pointerup',endPd);wrap.addEventListener('pointercancel',endPd);
-function tapPet(){const p=P();if(p.sleeping){p.sleeping=false;p.energy=Math.max(p.energy,p.energy);p.t=Date.now();say(rnd(GENERAL.wake));anim('shake',450);drawPet();refresh();save();return}
+function tapPet(){const p=P();if(p.sleeping){p.sleeping=false;p.t=Date.now();say(rnd(GENERAL.wake));anim('shake',450);drawPet();refresh();save();return}
   anim('hop',500);pop();spawnHeart();say(rnd(Math.random()<.45?PETS[p.id].lines:GENERAL.tap));gainXP(1);p.fun=clamp(p.fun+3);refresh()}
+/* pointer interaction: ground (pan / tap to walk / hold to call) */
+let bg=null,ring=null;
+room.addEventListener('pointerdown',e=>{if(e.target.closest('.heart'))return;room.setPointerCapture(e.pointerId);
+  bg={sx:e.clientX,sy:e.clientY,cx:camX,cy:camY,moved:0,mode:'wait',t0:Date.now()};
+  bg.timer=setTimeout(()=>{if(!bg||bg.mode!=='wait')return;const p=P();if(!p||busy||picked)return;if(p.sleeping){say('쿨쿨… (자는 중)');return}
+    bg.mode='lure';bg.lt=Date.now();const [wx,wy]=toWorld(bg.sx,bg.sy);lure={x:clampX(wx),y:clampY(wy)};beep(660,.06);say(rnd(['이리 오라고? 간다!','지금 갈게!','어디 어디? 거기 있었구나!']),1600);
+    ring=document.createElement('div');ring.className='ring';ring.style.left=bg.sx+'px';ring.style.top=bg.sy+'px';fx.appendChild(ring)},320)});
+room.addEventListener('pointermove',e=>{if(!bg)return;const d=Math.hypot(e.clientX-bg.sx,e.clientY-bg.sy);
+  if(bg.mode==='wait'&&d>10){bg.mode='pan';bgPan=true;clearTimeout(bg.timer)}
+  if(bg.mode==='pan'){const [nx,ny]=clampCam(bg.cx-(e.clientX-bg.sx)/Z,bg.cy-(e.clientY-bg.sy)/Z);camX=nx;camY=ny;panT=performance.now()}
+  else if(bg.mode==='lure'){const r=room.getBoundingClientRect();const [wx,wy]=toWorld(e.clientX,e.clientY);lure={x:clampX(wx),y:clampY(wy)};if(ring){ring.style.left=(e.clientX-r.left)+'px';ring.style.top=(e.clientY-r.top)+'px'}}});
+function endBg(e){if(!bg)return;clearTimeout(bg.timer);const b=bg;bg=null;bgPan=false;
+  if(b.mode==='pan'){panT=performance.now();return}
+  if(b.mode==='lure'){lure=null;if(ring){ring.remove();ring=null}
+    if(Date.now()-b.lt>1200&&!busy){const p=P();anim('hop',500);spawnHeart();spawnHeart();gainXP(2);p.fun=clamp(p.fun+5);refresh();say(rnd(GENERAL.play))}return}
+  const p=P();if(!p||busy||picked)return;
+  const r=room.getBoundingClientRect();const [wx,wy]=toWorld(b.sx,b.sy);
+  const m=document.createElement('div');m.className='paw';m.textContent='🐾';m.style.left=(b.sx-r.left)+'px';m.style.top=(b.sy-r.top)+'px';fx.appendChild(m);setTimeout(()=>m.remove(),850);
+  if(p.sleeping){say('쿨쿨… zzz');return}
+  goTo(wx,wy,175).then(ok=>{if(ok&&Math.random()<.5)say(rnd(['도착!','여기 좋다!','헤헤 왔어']))})}
+room.addEventListener('pointerup',endBg);room.addEventListener('pointercancel',endBg);
 /* feed */
 function sheet(title,html,mount){$('#sheet').innerHTML=`<h2><span>${title}</span><button id="sx">✕</button></h2>${html}`;$('#sheetBg').classList.add('on');requestAnimationFrame(()=>$('#sheet').classList.add('on'));$('#sx').onclick=closeSheet;if(mount)mount()}
 function closeSheet(){$('#sheet').classList.remove('on');$('#sheetBg').classList.remove('on')}
 $('#sheetBg').addEventListener('click',closeSheet);
-function throwEmoji(cls,emoji,fromY,toX,toY,cb){const e=document.createElement('div');e.className=cls;e.textContent=emoji;e.style.left=toX+'px';e.style.top=fromY+'px';fx.appendChild(e);requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.top=toY+'px'}));setTimeout(()=>{e.remove();cb&&cb()},650)}
-function doFeed(f){const p=P();if(p.sleeping){say('쿨쿨… (자는 중)');closeSheet();return}
+async function doFeed(f){const p=P();if(p.sleeping){say('쿨쿨… (자는 중)');closeSheet();return}
   if(p.hunger>88){closeSheet();say(rnd(GENERAL.full));anim('shake',450);return}
   if(S.cookies<f.c){toast('쿠키가 부족해요 🍪');return}
-  closeSheet();if(f.c)addCookies(-f.c);const c=petCenter();busy=true;
-  throwEmoji('food',f.e,-20,px,c.y+40,()=>{p.hunger=clamp(p.hunger+f.h);p.fun=clamp(p.fun+f.f);anim('hop',500);say(rnd(GENERAL.feed));beep(520,.06);setTimeout(()=>beep(620,.06),90);setTimeout(()=>beep(720,.08),180);for(let i=0;i<(f.c>=8?4:f.c?2:1);i++)setTimeout(()=>spawnHeart(),i*160);gainXP(f.xp);busy=false;refresh();save()})}
+  closeSheet();if(f.c)addCookies(-f.c);busy=true;lure=null;
+  try{const fxp=clampX(px+(Math.random()*260-130)),fyp=clampY(py+(Math.random()*70-15));
+    const e=document.createElement('div');e.className='food';e.textContent=f.e;e.style.left=fxp+'px';e.style.top=(fyp-320)+'px';e.style.zIndex=10+Math.round(fyp);items.appendChild(e);
+    await wait(40);e.style.top=(fyp-14)+'px';await wait(650);beep(400,.05);
+    await goTo(fxp,fyp,210);e.remove();
+    p.hunger=clamp(p.hunger+f.h);p.fun=clamp(p.fun+f.f);anim('hop',500);say(rnd(GENERAL.feed));beep(520,.06);setTimeout(()=>beep(620,.06),90);setTimeout(()=>beep(720,.08),180);
+    for(let i=0;i<(f.c>=8?4:f.c?2:1);i++)setTimeout(()=>spawnHeart(),i*160);gainXP(f.xp)}
+  finally{busy=false;refresh();save()}}
 function openFeed(){sheet('밥 주기 🍖',FOODS.map(f=>`<div class="food-row"><div class="e">${f.e}</div><div class="m"><b>${f.n}</b><div>${f.d}</div></div><button class="pill ${f.c&&S.cookies<f.c?'gray':''}" data-f="${f.id}">${f.c?'🍪 '+f.c:'주기'}</button></div>`).join(''),()=>{document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>doFeed(FOODS.find(x=>x.id===b.dataset.f)))})}
 /* play */
-function doPlay(){const p=P();if(p.sleeping){say('쿨쿨… 자는 중이야');return}if(p.energy<15){say('너무 졸려서 못 놀아… 😴');anim('shake',450);return}
-  busy=true;const toy=PETS[p.id].toy;let n=0;const rounds=3;
-  const run=()=>{if(n>=rounds){busy=false;p.fun=clamp(p.fun+28);p.energy=clamp(p.energy-9);say(rnd(GENERAL.play));gainXP(8);for(let i=0;i<3;i++)setTimeout(()=>spawnHeart(),i*180);refresh();save();return}
-    n++;const tx=RW*(.18+Math.random()*.64),ty=RH*(.66+Math.random()*.14);const e=document.createElement('div');e.className='toy';e.textContent=toy;e.style.left=px+'px';e.style.top=(RH*.4)+'px';fx.appendChild(e);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.left=tx+'px';e.style.top=ty+'px'}));beep(420+n*80,.08);
-    setTimeout(()=>{const dist=Math.abs(tx-px);wrap.classList.add('walk');setX(tx,Math.max(.3,dist/220));setTimeout(()=>{wrap.classList.remove('walk');e.remove();anim('hop',450);beep(900,.08);setTimeout(run,300)},Math.max(300,dist/220*1000))},550)};
-  run()}
+async function doPlay(){const p=P();if(p.sleeping){say('쿨쿨… 자는 중이야');return}if(p.energy<15){say('너무 졸려서 못 놀아… 😴');anim('shake',450);return}
+  if(busy)return;busy=true;lure=null;const toy=PETS[p.id].toy;
+  try{for(let n=0;n<3;n++){const tx=clampX(camX+vw*(.15+.7*Math.random())),ty=clampY(camY+vh*(.4+.4*Math.random()));
+      const e=document.createElement('div');e.className='toy';e.textContent=toy;e.style.left=(camX+vw/2)+'px';e.style.top=(camY+vh)+'px';e.style.zIndex=3000;items.appendChild(e);
+      await wait(40);e.style.left=tx+'px';e.style.top=ty+'px';beep(420+n*80,.08);await wait(650);e.style.zIndex=10+Math.round(ty);
+      await goTo(tx,ty,340);e.remove();anim('hop',450);beep(900,.08);await wait(350);
+      if(n<2){await goTo(camX+vw/2+(Math.random()*120-60),camY+vh*.66,270);say(rnd(GENERAL.play))}}
+    p.fun=clamp(p.fun+28);p.energy=clamp(p.energy-9);say(rnd(GENERAL.play));gainXP(8);for(let i=0;i<3;i++)setTimeout(()=>spawnHeart(),i*180)}
+  finally{busy=false;items.querySelectorAll('.toy').forEach(x=>x.remove());refresh();save()}}
 /* sleep */
-function toggleSleep(){const p=P();if(p.sleeping){p.sleeping=false;say(rnd(GENERAL.wake));anim('shake',450)}else{if(p.energy>95){say('안 졸려! 놀자!');return}p.sleeping=true;p.t=Date.now();say('그럼 잠깐만… zzz',1800)}drawPet();refresh();save()}
+function toggleSleep(){const p=P();if(p.sleeping){p.sleeping=false;say(rnd(GENERAL.wake));anim('shake',450)}else{if(p.energy>95){say('안 졸려! 놀자!');return}p.sleeping=true;p.t=Date.now();mv=null;lure=null;say('그럼 잠깐만… zzz',1800)}drawPet();refresh();save()}
 /* decor */
 function pv(css){return `<div class="pv" style="background:${css}"></div>`}
 function openDecor(tab='wall'){const D=S.decor;let body='';
@@ -315,12 +418,13 @@ function openDecor(tab='wall'){const D=S.decor;let body='';
       if(tab==='wall')D.wall=id;else if(tab==='floor')D.floor=id;else{const i=D.props.indexOf(id);if(i>=0)D.props.splice(i,1);else D.props.push(id)}
       save();applyRoom();refresh();openDecor(tab);$('#sheet').scrollTop=0})})}
 function applyRoom(){const D=S.decor;$('#wall').style.background=WALLS.find(w=>w.id===D.wall).css;$('#floor').style.background=FLOORS.find(w=>w.id===D.floor).css;
-  $('#props').innerHTML=D.props.map(id=>{const p=PROPS.find(x=>x.id===id);return `<div class="prop" style="left:${p.x}%;bottom:${p.b}%;font-size:${p.s}px">${p.e}</div>`}).join('');
-  const night=(h=>h>=19||h<6)(new Date().getHours());$('#night').classList.toggle('on',night);$('#win').classList.toggle('night',night)}
+  const fm=f=>f<.62?f/.62*420:420+(f-.62)/.38*(WH-420);
+  $('#props').innerHTML=D.props.map(id=>{const p=PROPS.find(x=>x.id===id);const y=Math.round(fm((100-p.b)/100));return '<div class="prop" style="left:'+(p.x*10)+'px;top:'+y+'px;font-size:'+(p.s*2)+'px;z-index:'+(10+y)+'">'+p.e+'</div>'}).join('');
+  const night=(h=>h>=19||h<6)(new Date().getHours());$('#night').classList.toggle('on',night);$('#win').classList.toggle('night',night);$('#sky').classList.toggle('night',night);$('#sun').textContent=night?'🌙':'☀️'}
 /* adopt */
 function openAdopt(){sheet('친구들 🐾',`<div style="font-size:14px;margin-bottom:8px;font-weight:700">내 쿠키 🍪 ${S.cookies}</div><div class="grid">${Object.keys(PETS).map(id=>{const pt=PETS[id],own=!!S.pets[id],cur=S.cur===id;return `<div class="card ${cur?'sel':''}"><img src="i_${id}_happy.png" alt=""><div class="t">${own?S.pets[id].name:pt.name}</div><div class="d">${pt.desc}</div><button class="pill ${own?(cur?'green':''):(S.cookies<pt.price?'gray':'')}" data-id="${id}">${own?(cur?'함께 있는 중':'함께하기'):(pt.price?'🍪 '+pt.price+' 입양':'무료 입양')}</button></div>`}).join('')}</div>`,()=>{
   document.querySelectorAll('.card .pill').forEach(b=>b.onclick=()=>{const id=b.dataset.id,pt=PETS[id];if(!S.pets[id]){if(S.cookies<pt.price){toast('쿠키가 부족해요. 출석·게임으로 모아요 🍪');return}S.cookies-=pt.price;S.pets[id]=newPet(id);coin();toast(pt.name+'가 우리 집에 왔어요! 🎉')}
-    if(P())P().t=Date.now();S.cur=id;S.pets[id].t=Date.now();save();closeSheet();pose='';variant='happy';tickPet();drawPet();refresh();setX(RW*.5,0);setTimeout(()=>{anim('hop',500);say(`안녕! 나는 ${S.pets[id].name}야. 잘 부탁해!`,3200)},350)})})}
+    if(P())P().t=Date.now();S.cur=id;S.pets[id].t=Date.now();save();closeSheet();pose='';variant='happy';tickPet();drawPet();refresh();placePet();setTimeout(()=>{anim('hop',500);say(`안녕! 나는 ${S.pets[id].name}야. 잘 부탁해!`,3200)},350)})})}
 function starter(){sheet('첫 친구를 골라요 💕',`<div style="font-size:14px;margin-bottom:10px;font-weight:700;line-height:1.5">처음 한 마리는 무료예요. 나머지 친구들은 쿠키로 입양할 수 있어요.</div><div class="grid">${Object.keys(PETS).map(id=>`<div class="card"><img src="i_${id}_happy.png" alt=""><div class="t">${PETS[id].name}</div><div class="d">${PETS[id].desc}</div><button class="pill" data-id="${id}">함께하기</button></div>`).join('')}</div>`,()=>{
   $('#sx').style.display='none';document.querySelectorAll('.card .pill').forEach(b=>b.onclick=()=>{const id=b.dataset.id;S.pets[id]=newPet(id);S.cur=id;save();closeSheet();start();setTimeout(()=>say(`안녕! 나는 ${PETS[id].name}야. 잘 부탁해!`,3200),400)})})}
 /* attendance */
@@ -362,13 +466,14 @@ function openSettings(){const p=P();sheet('설정 ⚙️',`<div class="food-row"
  <div style="font-size:13px;color:#8a6a5a;line-height:1.5;margin-top:8px">기록은 이 기기 안에만 저장돼요. 홈 화면에 추가해서 쓰면 앱처럼 열려요.</div>`,()=>{
   $('#snd').onclick=()=>{S.sound=!S.sound;save();openSettings()};$('#rn').onclick=()=>{const n=prompt('새 이름을 입력해요',p.name);if(n&&n.trim()){p.name=n.trim().slice(0,8);save();refresh();closeSheet()}};
   $('#rs').onclick=()=>{if(confirm('정말 처음부터 다시 시작할까요?')){localStorage.removeItem('mongeul_v1');location.reload()}}})}
+function openMore(){sheet('더보기',[['decor','🏠','방 꾸미기','벽지, 바닥, 소품을 바꿔요'],['adopt','🐾','친구들','다른 친구를 입양해요'],['photo','📸','사진 찍기','지금 모습을 이미지로 저장해요'],['attend','📅','출석체크',canAttend()?'오늘 선물이 기다려요!':'오늘은 이미 받았어요']].map(([k,e,n,d])=>'<div class="food-row"><div class="e">'+e+'</div><div class="m"><b>'+n+'</b><div>'+d+'</div></div><button class="pill" data-m="'+k+'">열기</button></div>').join(''),()=>{document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;closeSheet();setTimeout(()=>({decor:()=>openDecor('wall'),adopt:openAdopt,photo,attend:openAttend})[k](),320)})})}
 /* dock */
-document.querySelectorAll('#dock .btn').forEach(b=>b.addEventListener('click',()=>{if(!P())return;const a=b.dataset.a;beep(600,.05);({feed:openFeed,play:doPlay,sleep:toggleSleep,game:openGame,decor:()=>openDecor('wall'),adopt:openAdopt,photo,attend:openAttend})[a]()}));
+document.querySelectorAll('#dock .btn').forEach(b=>b.addEventListener('click',()=>{if(!P())return;const a=b.dataset.a;beep(600,.05);({feed:openFeed,play:doPlay,sleep:toggleSleep,game:openGame,more:openMore})[a]()}));
 $('#setBtn').onclick=()=>P()&&openSettings();
 /* start */
 function start(){tickPet();applyRoom();layout();refresh();save();if(!start.on){start.on=true;
   setInterval(()=>{tickPet();refresh();save()},5000);
-  setInterval(()=>{if(Math.random()<.6)wander()},5200);
+  setInterval(think,4500);
   setInterval(autoTalk,9500);
   setInterval(applyRoom,60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){tickPet();applyRoom();refresh();if(canAttend()&&P())toast('오늘 출석 선물이 기다려요 📅')}})}
@@ -382,4 +487,3 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 </script>
 </body>
 </html>
-
