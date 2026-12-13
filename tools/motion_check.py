@@ -45,7 +45,9 @@ let animClock=0, walkFrame=0, lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteSta
 let anim={row:3,col:0,mirror:false}, turn=null, dir='R', faceCooldown=0, turnDur=110;
 let vx=0, vy=0, px=0, py=0, now=1000000, face=1, pose='happy', picked=false;
 let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
+let downSide='R', downAnim=null, downFlipCd=0, downMode=false;
 const UP_IN=0.55, UP_OUT=0.4, UP_SIDE_VX=26;
+const DOWN_IN=0.5, DOWN_OUT=0.4, FRONT_STEEP=1.7;
 function NOW(){ return now; }
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
@@ -64,6 +66,7 @@ function reset(){
   animClock=0; walkFrame=0; lastFrameCol=-1; sideDir='R'; cuteUntil=0; cuteStart=0;
   anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=1000000;
   pose='happy'; picked=false; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false;
+  downSide='R'; downAnim=null; downFlipCd=0; downMode=false;
 }
 function tick(dt, nvx, nvy, moving){
   vx=nvx; vy=nvy;
@@ -113,12 +116,18 @@ for pid in IDS:
         rows = sorted({f['row'] for f in fr})
         if bad:
             fail.append('%s/%s: 걷는데 애교 컷 %d프레임' % (pid, name, len(bad)))
-        if name.startswith('down') or name.startswith('diag') or name in ('right', 'left'):
-            want = {0, 2} if 'fast' in name or name.startswith('run') else {0}
-            if run_map == 0:
-                want = {0}
-            if not set(rows) & want:
-                fail.append('%s/%s: 행 %s (기대 %s)' % (pid, name, rows, sorted(want)))
+        if name.startswith('down') or name.startswith('run-down'):
+            if 4 not in rows:
+                fail.append('%s/%s: 정면 걷기(row 4) 아님 %s' % (pid, name, rows))
+        if name.startswith('diag-down'):
+            want_mirror = name.endswith('left')
+            tail = fr[len(fr) // 2:]
+            bad = [f for f in tail if not (f['row'] == 5 and f['mirror'] == want_mirror)]
+            if bad or not (fr[-1]['row'] == 5 and fr[-1]['mirror'] == want_mirror):
+                fail.append('%s/%s: 정면 3/4(row 5, mirror=%s) 아님 %s' % (pid, name, want_mirror, fr[-1]))
+        if name in ('right', 'left'):
+            if 0 not in rows:
+                fail.append('%s/%s: 옆모습(row 0) 아님 %s' % (pid, name, rows))
         if name == 'up' and 1 not in rows:
             fail.append('%s/up: 뒷모습(row 1) 아님 %s' % (pid, rows))
         # v7: 대각선 위는 왼쪽 위·오른쪽 위가 서로 다른 방향(좌우 반전)이어야 한다

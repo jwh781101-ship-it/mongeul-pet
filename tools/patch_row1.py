@@ -40,7 +40,7 @@ def bg_mask(im, thr=236):
     return np.isin(lab, np.unique(lab[seed]))
 
 
-def cut_frames(path):
+def cut_frames(path, expect=4):
     im = Image.open(path).convert('RGBA')
     m = bg_mask(im)
     a = np.asarray(im.split()[3]).copy()
@@ -51,14 +51,38 @@ def cut_frames(path):
     lab, n = ndimage.label(mask)
     sizes = ndimage.sum(mask, lab, range(1, n + 1))
     big = [i + 1 for i, s in enumerate(sizes) if s >= sizes.max() * 0.04]
-    if len(big) != 4:
-        raise SystemExit(f'{os.path.basename(path)}: 덩어리 {len(big)}개 (4개 필요)')
+    if len(big) != expect:
+        raise SystemExit(f'{os.path.basename(path)}: 덩어리 {len(big)}개 ({expect}개 필요)')
     boxes = []
     for k in big:
         ys, xs = np.where(lab == k)
         boxes.append((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
     boxes.sort(key=lambda b: b[0])
     return [im.crop(b) for b in boxes]
+
+
+def cut_rows(path):
+    """2행 x 4열 스트립 → [윗줄 4컷(정면 걷기), 아랫줄 4컷(정면 3/4 걷기)]"""
+    im = Image.open(path).convert('RGBA')
+    m = bg_mask(im)
+    a = np.asarray(im.split()[3]).copy()
+    a[m] = 0
+    a[a < 24] = 0
+    im.putalpha(Image.fromarray(a, 'L'))
+    mask = a > 24
+    lab, n = ndimage.label(mask)
+    sizes = ndimage.sum(mask, lab, range(1, n + 1))
+    big = [i + 1 for i, s in enumerate(sizes) if s >= sizes.max() * 0.04]
+    if len(big) != 8:
+        raise SystemExit(f'{os.path.basename(path)}: 덩어리 {len(big)}개 (8개 필요)')
+    boxes = []
+    for k in big:
+        ys, xs = np.where(lab == k)
+        boxes.append((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    boxes.sort(key=lambda b: (b[1] + b[3]) / 2)
+    top = sorted(boxes[:4], key=lambda b: b[0])
+    bot = sorted(boxes[4:], key=lambda b: b[0])
+    return [[im.crop(b) for b in top], [im.crop(b) for b in bot]]
 
 
 def head_cx(im, band=0.18):
@@ -144,9 +168,45 @@ def save(im, path):
     im.quantize(colors=200, method=Image.FASTOCTREE).save(path, optimize=True)
 
 
+def patch_down(pid):
+    """정면 걷기(row 4) + 정면 3/4 걷기(row 5, 오른쪽 아래 보기)를 시트 뒤에 붙인다."""
+    sheet_path = os.path.join(ROOT, f'spr_{pid}.png')
+    sheet = Image.open(sheet_path).convert('RGBA')
+    cw, ch = sheet.width // 4, sheet.height // 4
+    rows = sheet.height // ch
+    gen_path = os.path.join(GEN, f'gen_{pid}_down.png')
+    new_rows = cut_rows(gen_path)
+    ref_hx, ref_by = cell_stats(sheet, cw, ch, 0)     # 옆모습 행의 발바닥 기준선
+
+    out_h = max(rows, 6)
+    canvas = Image.new('RGBA', (cw * 4, ch * out_h), (0, 0, 0, 0))
+    canvas.alpha_composite(sheet)
+    for i, frames in enumerate(new_rows):
+        row = 4 + i
+        hs = sorted(f.height for f in frames)
+        sc = ROW_H / float(hs[len(hs) // 2])
+        sized = [f.resize((max(1, int(round(f.width * sc))), max(1, int(round(f.height * sc)))), Image.LANCZOS) for f in frames]
+        maxw = max(g.width for g in sized)
+        if maxw > cw - 2 * PAD:
+            k = (cw - 2 * PAD) / float(maxw)
+            sized = [g.resize((int(g.width * k), int(g.height * k)), Image.LANCZOS) for g in sized]
+        for c, g in enumerate(sized):
+            x = int(round(c * cw + cw / 2 - g.width / 2))
+            y = int(round(ref_by - g.height))
+            x = max(c * cw + 2, min(x, (c + 1) * cw - g.width - 2))
+            y = max(row * ch + 2, min(y, (row + 1) * ch - g.height - 2))
+            canvas.alpha_composite(g, (x, y))
+    save(canvas, sheet_path)
+    print(f'{pid}: rows 4·5 추가 (cw={cw} ch={ch} rows {rows}→{out_h})')
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     flip = '--flip' in args
+    down = '--down' in args
     ids = [a for a in args if not a.startswith('--')]
     for pid in ids:
-        patch(pid, flip=flip)
+        if down:
+            patch_down(pid)
+        else:
+            patch(pid, flip=flip)
