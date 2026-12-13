@@ -1346,7 +1346,9 @@ function startFeather(){
   if(busy) return;
   /* v10: 깃털도 #items(월드 좌표) 안에서 그린다 — 예전엔 화면 좌표를 넣어 카메라 이동·스케일 때문에 화면 밖으로 밀렸다 */
   const el=document.createElement('div'); el.className='feather'; el.innerHTML='<span>🪶</span>'; items.appendChild(el);
-  feather={el, until:NOW()+10000, x:px, y:py-80, hits:0, last:NOW()};
+  /* v10: 깃털 놀이 동안은 카메라를 고정한다 — 펫을 따라 카메라가 밀리면 월드에 놓인 깃털이 손가락에서 미끄러진다 */
+  feather={el, until:NOW()+10000, x:px, y:py-80, hits:0, last:NOW(), lockCam:true};
+  camLock=camX;
   el.style.left=feather.x+'px'; el.style.top=feather.y+'px';
   hint('🪶 손가락으로 깃털을 움직여 봐!', 4000);
   say('저기 깃털이다!',1800);
@@ -1377,7 +1379,9 @@ function burstSparkAt(wx,wy){ const [sx,sy]=toScreen(wx,wy); sparkle(3,true,sx,s
 function endFeather(){
   if(!feather) return;
   const hits=feather.hits;
-  clearInterval(feather.timer); feather.el.remove(); feather=null; lure=null; hint('',1);
+  clearInterval(feather.timer); feather.el.remove();
+  if(feather.lockCam) camLock=null;   /* v10: 고정했던 카메라를 다시 펫에게 */
+  feather=null; lure=null; hint('',1);
   const p=P();
   if(hits>=3){ p.fun=clamp(p.fun+12); gainXP(6); addBond(3); bumpDaily('play'); addCookies(2,true); sndCoin(); showCute(1600); toast('깃털 놀이 성공! 🍪+2'); }
   else { p.fun=clamp(p.fun+4); gainXP(2); }
@@ -1415,7 +1419,7 @@ function toggleSleep(){
   if(p.sleeping){ p.sleeping=false; say(rnd(GENERAL.wake)); motionEl.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:320}); }
   else{
     if(p.energy>95){ say('안 졸려! 놀자!'); return; }
-    p.sleeping=true; p.t=Date.now(); mv=null; lure=null; say('그럼 잠깐만… zzz',1800); zzz();
+    p.sleeping=true; p.t=Date.now(); if(mv&&mv.res) mv.res(false); mv=null; lure=null; say('그럼 잠깐만… zzz',1800); zzz();
   }
   drawPet(); refresh(); save();
 }
