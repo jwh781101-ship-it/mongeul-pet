@@ -614,6 +614,13 @@ let visAngle=Math.PI/2, ringIdx=2, ringSpin=1;
 const angDiff=(a,b)=>((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;
 const slotOf=a=>((Math.round((((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8)+8)%8;
 function angRateFor(sp){ return sp<110 ? ANG_TURN-3.0*clamp((sp-40)/70,0,1) : ANG_SLOW; }
+/* v9: 속도 벡터의 '방향' 변화만 각속도로 제한한다. 속도 벡터를 부드럽게 따라가면서(clamp) 바로 제한하면
+   두 번 걸러져 실제 선회가 0.4rad/s까지 느려지므로, 속도를 먼저 갱신하고 그 결과의 방향만 묶는다. */
+function limitSteer(prevAng, rate, dt){
+  const sp=Math.hypot(vx,vy); if(!(sp>24)) return;
+  const cur=Math.atan2(vy,vx), d=angDiff(prevAng,cur), mx=rate*dt;
+  if(Math.abs(d)>mx){ const a=prevAng+Math.sign(d)*mx; vx=Math.cos(a)*sp; vy=Math.sin(a)*sp; }
+}
 function updateAngle(now,dt,walking){
   const sp=Math.hypot(vx,vy);
   if(walking && sp>16){
@@ -1005,14 +1012,15 @@ function roamMove(dt){
   const sp=Math.hypot(vx,vy);
   if(Math.hypot(px-ROAM_CX, py-ROAM_CY)>620){ roamRest(); return; }   // 러그에서 너무 멀어지면 쉬었다가 새 목표로
   let h=Math.atan2(dy,dx);
+  const prevAng=Math.atan2(vy,vx);
   if(sp>24){                               // 곡선 주행
-    const cur=Math.atan2(vy,vx);
-    const da=((h-cur+Math.PI*3)%(Math.PI*2))-Math.PI;
+    const da=angDiff(prevAng,h);
     const mx=ROAM_TURN*dt;
-    h=cur+clamp(da,-mx,mx);
+    h=prevAng+clamp(da,-mx,mx);
   }
   const k=1-Math.exp(-dt*5.2);             // 약 0.5초 가속
   vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
+  if(sp>24) limitSteer(prevAng, ROAM_TURN, dt);   // 실제 선회도 같은 각속도로 묶는다
   px+=vx*dt; py+=vy*dt;
 }
 function updateMotion(now,dt){
@@ -1030,15 +1038,11 @@ function updateMotion(now,dt){
     if(d<3 && Math.hypot(vx,vy)<40){ px=tgt.x; py=tgt.y; vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
     else{
       const want=Math.min(tgt.speed, d*3.2+26);
-      /* v9: 걷는 중에는 조향 각속도를 제한한다 — 짧은 구간에서 방향이 홱 뒤집히지 않고 호를 그린다 */
-      let h=Math.atan2(dy,dx);
-      const spNow=Math.hypot(vx,vy);
-      if(spNow>40){
-        const cur=Math.atan2(vy,vx), mx=STEER_RATE*dt;
-        h=cur+clamp(angDiff(cur,h),-mx,mx);
-      }
+      const spNow=Math.hypot(vx,vy), prevAng=Math.atan2(vy,vx);
       const k=1-Math.exp(-dt*8);
-      vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
+      vx+=(dx/d*want-vx)*k; vy+=(dy/d*want-vy)*k;
+      /* v9: 걷는 중에는 조향 각속도를 제한 — 짧은 구간에서 방향이 홱 뒤집히지 않고 호를 그린다(목표가 가까우면 조금 더 빨리) */
+      if(spNow>40) limitSteer(prevAng, d<70?5.6:STEER_RATE, dt);
       if(Math.hypot(vx,vy)*dt>=d && d<6){ px=tgt.x;py=tgt.y;vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
       else { px+=vx*dt; py+=vy*dt; }
     }
