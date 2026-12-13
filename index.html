@@ -586,6 +586,11 @@ const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
 let anim={row:3,col:0,mirror:false};
 let lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
+/* v7: 대각선 위 이동도 좌우를 나눈다.
+   row 1 = '오른쪽 위 3/4 뒷모습' → 왼쪽 위로 갈 때는 같은 컷을 좌우 반전해서 쓴다.
+   반전 순간에 몸이 홱 뒤집혀 보이지 않도록 가로로 살짝 접었다 펴는 전환을 넣는다. */
+let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
+const UP_IN=0.55, UP_OUT=0.4, UP_SIDE_VX=26;   // 뒷모습을 쓸 세로 비율(들어갈 때/나올 때), 좌우 판정 속도
 /* 애교 컷: 4x4 시트의 마지막 줄(row 3) col 1~3 = 손흔들기·눈웃음·박수.
    이 컷들은 '만져줄 때'만 나온다. 걷기·가만히 있기에서는 절대 쓰지 않는다. */
 const CUTE_CYCLE=[1,2,1,3];
@@ -611,7 +616,7 @@ function loadSheet(id){
 function sheetReady(id){ const im=sheetImg[id]; return !!(im && im.complete && im.naturalWidth); }
 
 /* 시트의 한 칸을 캔버스에 그린다. 시트는 이미 디코딩된 한 장이라 프레임이 바뀌어도 번쩍이지 않는다. */
-function paintCell(id,row,col,mirror,sc){
+function paintCell(id,row,col,mirror,sc,sx){
   const S=SPR[id]; if(!S) return false;
   if(!sheetReady(id)) return false;
   const im=sheetImg[id];
@@ -620,14 +625,22 @@ function paintCell(id,row,col,mirror,sc){
   const d=Math.min(3, window.devicePixelRatio||1);
   const bw=Math.round(W*d), bh=Math.round(H*d);
   if(cvEl.width!==bw||cvEl.height!==bh){ cvEl.width=bw; cvEl.height=bh; }
+  sx=sx>0?sx:1;
   cvx.setTransform(1,0,0,1,0,0);
   cvx.clearRect(0,0,bw,bh);
   cvx.scale(d,d);
   cvx.imageSmoothingEnabled=true;
   if(cvx.imageSmoothingQuality) cvx.imageSmoothingQuality='high';
-  if(mirror){ cvx.translate(W,0); cvx.scale(-1,1); }
+  // 가로 접기(sx)와 좌우 반전을 몸통 중심으로 함께 적용 — 발이 제자리에 있게
+  cvx.translate(W/2,0); cvx.scale(sx*(mirror?-1:1),1); cvx.translate(-W/2,0);
   cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
   return true;
+}
+/* 왼쪽 위 ↔ 오른쪽 위로 갈아탈 때 몸이 도는 느낌: 가로를 1 → 0.2 → 1 로 접었다 편다. */
+function flipSquash(){
+  if(!upSideAnim) return 1;
+  const p=clamp((NOW()-upSideAnim.t0)/upSideAnim.dur,0,1);
+  return Math.max(.2, Math.abs(Math.cos(Math.PI*p)));
 }
 function drawPet(force){
   const p=P(); if(!p) return;
@@ -638,9 +651,10 @@ function drawPet(force){
   const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
   wrap.style.width=W+'px'; wrap.style.height=H+'px';
   const a=anim||{row:3,col:0,mirror:false};
-  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H;
+  const sq=flipSquash();
+  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H+'|'+Math.round(sq*24);
   if(!force && key===drawnKey) return;
-  if(!paintCell(p.id,a.row,a.col,a.mirror,sc)) return;   // 디코딩 전이면 이전 화면 그대로
+  if(!paintCell(p.id,a.row,a.col,a.mirror,sc,sq)) return;   // 디코딩 전이면 이전 화면 그대로
   drawnKey=key;
   placeAcc();
 }
@@ -661,16 +675,30 @@ function chooseFrame(now,dt,walking,speed,p){
   const S=SPR[p.id]||{run:1};
   let row=3, col=0, mirror=false;
   const step=(fr)=>{ animClock+=dt*1000; if(animClock>=fr){ animClock-=fr; walkFrame=(walkFrame+1)%4; } };
-  // 위로 가는 중인지: 세로 속도가 뚜렷하고 가로보다 클 때
-  const goingUp = vy < -20 && Math.abs(vy) >= Math.abs(vx);
+  // 대각선 위: 세로 성분이 충분하면 3/4 뒷모습(row 1). 위로 갈 때도 좌우를 나눈다.
+  const ax=Math.abs(vx), ay=Math.abs(vy);
+  if(vy < -18){ if(!upMode && ay>ax*UP_IN) upMode=true; else if(upMode && ay<ax*UP_OUT) upMode=false; }
+  else upMode=false;
+  const goingUp = upMode;
+  // 왼쪽 위 ↔ 오른쪽 위: 살짝 흘들려도 깜박이지 않게 임계값·전환 쿨다운을 둔다
+  if(walking && !picked && goingUp){
+    const nd = vx < -UP_SIDE_VX ? 'L' : vx > UP_SIDE_VX ? 'R' : upSide;
+    if(nd!==upSide && !upSideAnim && NOW()>upFlipCd) upSideAnim={t0:NOW(),dur:150,from:upSide,to:nd};
+  }
+  if(upSideAnim){
+    const p=clamp((NOW()-upSideAnim.t0)/upSideAnim.dur,0,1);
+    if(p>=1){ upSide=upSideAnim.to; upSideAnim=null; upFlipCd=NOW()+240; }
+  }
+  const upMirror = (upSideAnim && clamp((NOW()-upSideAnim.t0)/upSideAnim.dur,0,1)>=0.5)
+    ? (upSideAnim.to==='L') : (upSide==='L');
   if(turn){                                   // 몸 돌기: 정면 컷(row 3 col 0)만 110ms 경유
     row=3; col=0; animClock=0;
   } else if(p.sleeping){
     row=3; col=2;                             // 눈 감은 컷으로 쿨쿨
   } else if(walking && !picked){
     /* 걷는 동안에는 애교 컷(row 3 col 1~3)을 절대 쓰지 않는다 */
-    if(goingUp){                              // 위로 = 뒷모습 걷기
-      row=1; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
+    if(goingUp){                              // 대각선 위 = 3/4 뒷모습 걷기 (왼쪽 위/오른쪽 위 구분)
+      row=1; mirror=upMirror; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
     } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
       const run = S.run && speed>205;
       row = run?2:0; mirror = sideDir==='L';
@@ -898,7 +926,7 @@ function startTurn(to){
 function scanDir(){
   const ax=Math.abs(vx), ay=Math.abs(vy);
   if(ax<18) return;                    // 세로 이동만 하면 좌우 방향은 그대로
-  if(vy<0 && ay>ax*0.85) return;        // 위로 가는 중이면 정면 경유 없이 바로 뒷모습(row 1)
+  if(vy<0 && (upMode || ay>ax*0.85)) return;  // 대각선 위는 정면 경유 없이 바로 3/4 뒷모습(row 1, 좌우 반전)
   const nd = vx<0?'L':'R';
   if(nd!==dir) startTurn(nd);
 }
@@ -1363,7 +1391,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; snapCam(); drawPet(true); }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 function openMissions(){
   ensureDaily();
@@ -1453,7 +1481,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v6.0) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v7.0) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -1771,7 +1799,7 @@ window.MP = {
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
   setFace(f){ startTurn(f>0?'R':'L'); },
-  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
+  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},upSide,upMode,flip:!!upSideAnim,upMirror:anim.mirror,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
   /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
   probe(ms=1200,step=70){
     const out=[]; const t0=NOW();

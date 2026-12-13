@@ -43,7 +43,10 @@ HARNESS = """
 const SPR = %s;
 let animClock=0, walkFrame=0, lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
 let anim={row:3,col:0,mirror:false}, turn=null, dir='R', faceCooldown=0, turnDur=110;
-let vx=0, vy=0, px=0, py=0, now=0, face=1, pose='happy', picked=false;
+let vx=0, vy=0, px=0, py=0, now=1000000, face=1, pose='happy', picked=false;
+let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
+const UP_IN=0.55, UP_OUT=0.4, UP_SIDE_VX=26;
+function NOW(){ return now; }
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
 function dust(){}
@@ -59,8 +62,8 @@ HARNESS += grab('chooseFrame') + '\n' + grab('scanDir') + '\n'
 HARNESS += r"""
 function reset(){
   animClock=0; walkFrame=0; lastFrameCol=-1; sideDir='R'; cuteUntil=0; cuteStart=0;
-  anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=0;
-  pose='happy'; picked=false;
+  anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=1000000;
+  pose='happy'; picked=false; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false;
 }
 function tick(dt, nvx, nvy, moving){
   vx=nvx; vy=nvy;
@@ -71,7 +74,7 @@ function tick(dt, nvx, nvy, moving){
   if(turn){ const p=(now-turn.t0)/turn.dur; if(p>=1){ dir=turn.to; face=(dir==='R'?'1':'-1')*1; turn=null; } }
   now += dt*1000;
   chooseFrame(now,dt,w,speed,pet);
-  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn};
+  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn,upSide,upMode,flip:!!upSideAnim};
 }
 function walk(vxx,vyy,frames){ reset(); const o=[]; for(let i=0;i<frames;i++) o.push(tick(1/60,vxx,vyy,true)); return o; }
 function idle(sec){ reset(); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
@@ -79,6 +82,9 @@ function cute(sec){ reset(); showCute(1500); const o=[]; for(let i=0;i<sec*60;i+
 function reverse(frames){ reset(); const o=[];
   for(let i=0;i<frames;i++) o.push(tick(1/60,180,0,true));
   for(let i=0;i<frames;i++) o.push(tick(1/60,-180,0,true)); return o; }
+function upSwitch(a,b,frames,second){ reset(); const o=[];
+  for(let i=0;i<frames;i++) o.push(tick(1/60,a,second,true));
+  for(let i=0;i<frames;i++) o.push(tick(1/60,-a,second,true)); return o; }
 """
 
 ctx = quickjs.Context()
@@ -88,7 +94,8 @@ IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeo
 SCEN = {
     'down-slow': (0, 120), 'down-fast': (0, 250), 'diag-down-left': (-110, 110),
     'diag-down-right': (110, 110), 'right': (160, 0), 'left': (-160, 0),
-    'up': (0, -130), 'up-left': (-90, -90), 'run-right': (300, 0), 'run-down': (0, 300),
+    'up': (0, -130), 'up-left': (-90, -90), 'up-right': (90, -90),
+    'up-steep-left': (-40, -130), 'run-right': (300, 0), 'run-down': (0, 300),
 }
 fail = []
 
@@ -114,6 +121,20 @@ for pid in IDS:
                 fail.append('%s/%s: 행 %s (기대 %s)' % (pid, name, rows, sorted(want)))
         if name == 'up' and 1 not in rows:
             fail.append('%s/up: 뒷모습(row 1) 아님 %s' % (pid, rows))
+        # v7: 대각선 위는 왼쪽 위·오른쪽 위가 서로 다른 방향(좌우 반전)이어야 한다
+        if name in ('up-left', 'up-steep-left'):
+            # 전환 프레임(접힘)은 빼고, 절반 이후는 전부 왼쪽 위(반전)여야 한다
+            tail = fr[len(fr) // 2:]
+            bad = [f for f in tail if not (f['row'] == 1 and f['mirror'])]
+            if bad or not (fr[-1]['row'] == 1 and fr[-1]['mirror']):
+                fail.append('%s/%s: 왼쪽 위인데 row 1 좌우반전 아님 %d프레임 (마지막 %s)'
+                            % (pid, name, len(bad), fr[-1]))
+        if name == 'up-right':
+            tail = fr[len(fr) // 2:]
+            bad = [f for f in tail if not (f['row'] == 1 and not f['mirror'])]
+            if bad or not (fr[-1]['row'] == 1 and not fr[-1]['mirror']):
+                fail.append('%s/%s: 오른쪽 위인데 row 1 기본(반전 없음) 아님 %d프레임 (마지막 %s)'
+                            % (pid, name, len(bad), fr[-1]))
         if name.startswith('run') and 'run-right' == name:
             want_row = 0 if run_map == 0 else 2
             if want_row not in rows:
@@ -145,6 +166,21 @@ if after and not all(f['row'] == 0 for f in after):
 ms = round(len(turns) * 16.7)
 if not (80 <= ms <= 200):
     fail.append('reverse: 턴 길이 %dms (100~120ms 목표)' % ms)
+
+# v7 핵심: 오른쪽 위 → 왼쪽 위 전환. 정면 컷 경유 없이 3/4 뒷모습만, 반전은 한 번만
+fr = run('upSwitch(95,35,60,-95)')
+first, second = fr[:60], fr[60:]
+if not all(f['row'] == 1 and not f['mirror'] for f in first):
+    fail.append('upSwitch: 오른쪽 위 구간이 row 1 기본이 아님')
+if any(f['turn'] for f in fr):
+    fail.append('upSwitch: 대각선 위 전환에 정면 컷(턴)이 끼어듦')
+if not (second[-1]['row'] == 1 and second[-1]['mirror']):
+    fail.append('upSwitch: 왼쪽 위로 바뀐 뒤 반전이 안 됨 %s' % second[-1])
+changes = sum(1 for a, b in zip(second, second[1:]) if a['mirror'] != b['mirror'])
+if changes != 1:
+    fail.append('upSwitch: 반전이 %d번 바뀜 (1번이어야 깜박임 없음)' % changes)
+flips = len([f for f in second if f['flip']])
+print('upSwitch: 왼쪽 위 전환 중 접힘 구간 %d프레임(약 %dms), 최종 %s' % (flips, round(flips * 16.7), second[-1]))
 
 print('9종 캐릭터 × %d가지 이동 + 가만히 + 애교 + 방향전환 검사' % len(SCEN))
 print('turn 길이: 약 %dms (%d프레임)' % (ms, len(turns)))
