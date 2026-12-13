@@ -1019,10 +1019,11 @@ function roamMove(dt){
     return;
   }
   const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
-  if(d<10 && Math.hypot(vx,vy)<95){ roamRest(); return; }
+  if(d<6){ roamRest(); return; }                 // 도착
   const base=ROAM_SPEED*depth();
-  const want=Math.min(base, 55+d*2.4);     // 도착 전 감속
+  const want=Math.min(base, d*3.0+26);           // 도착 100px 전부터 감속(GIF의 0.4초 감속)
   const sp=Math.hypot(vx,vy);
+  if(Math.hypot(px-ROAM_CX, py-ROAM_CY)>620){ roamRest(); return; }   // 러그에서 너무 멀어지면 쉬었다가 새 목표로
   let h=Math.atan2(dy,dx);
   if(sp>24){                               // 곡선 주행
     const cur=Math.atan2(vy,vx);
