@@ -197,7 +197,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 /* ---------- sheets ---------- */
 #sheetBg{position:fixed;inset:0;background:#0006;z-index:50;display:none;backdrop-filter:blur(1px)}
 #sheetBg.on{display:block}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:#fffaf2;border-radius:26px 26px 0 0;
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#fffaf2;border-radius:26px 26px 0 0;
   padding:16px calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));z-index:51;max-height:84dvh;overflow:auto;-webkit-overflow-scrolling:touch;
   transform:translateY(105%);transition:transform .3s cubic-bezier(.3,1.2,.5,1);box-shadow:0 -8px 30px #0002}
 #sheet.on{transform:none}
@@ -281,6 +281,13 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 .cf{position:absolute;width:9px;height:14px;border-radius:2px;animation:cff 1.5s ease-out forwards}
 @keyframes cff{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(80vh) rotate(540deg)}}
 @media (max-height:700px){#hud .hudinner{padding:6px 8px 8px}#stats{margin-top:3px}.st{padding:4px 6px}}
+@media (min-width:700px){
+  body{background:radial-gradient(circle at 50% 22%,#ffe4cf,#ffe9c9 55%,#f3d3b3)}
+  #app{left:50%;right:auto;width:560px;transform:translateX(-50%);box-shadow:0 24px 70px #5a3a3133;overflow:hidden}
+  #sheet{max-width:560px}
+  #install{max-width:540px}
+  #game{left:50%;right:auto;width:560px;transform:translateX(-50%);box-shadow:0 24px 70px #5a3a3133}
+}
 @media (min-width:700px){#hud .hudinner{margin-top:6px}}
 </style>
 </head>
@@ -1488,8 +1495,8 @@ function openGame(){
   const a=ART[p.id].happy; const sc=Math.min(1,120/(a[1]));
   $('#gimg').style.backgroundImage=`url(i_${p.id}_happy.png)`;
   $('#gres').classList.remove('on'); $('#game').classList.add('on');
-  const W=innerWidth,H=innerHeight;
-  G={t:25,s:0,x:W/2,items:[],last:NOW(),sp:.4,run:true,W,H,combo:0,comboT:0};
+  const gr=$('#game').getBoundingClientRect(); const W=gr.width,H=gr.height;
+  G={t:25,s:0,x:W/2,items:[],last:NOW(),sp:.4,run:true,W,H,left:gr.left,top:gr.top,combo:0,comboT:0};
   $('#gpet').style.left=G.x+'px'; $('#gS').textContent=0; $('#gT').textContent=25; $('#gB').textContent=S.stats.best||0;
   document.querySelectorAll('#game .it').forEach(e=>e.remove());
   requestAnimationFrame(gloop);
@@ -1540,8 +1547,8 @@ function gend(){
   $('#again').onclick=openGame;
   $('#gexit').onclick=()=>{ $('#game').classList.remove('on'); G=null; refresh(); say(rnd(['간식 맛있었어!','같이 해서 재밌었어!'])); };
 }
-$('#game').addEventListener('pointermove',e=>{ if(!G||!G.run) return; G.x=clamp(e.clientX,40,G.W-40); $('#gpet').style.left=G.x+'px'; });
-$('#game').addEventListener('pointerdown',e=>{ if(!G||!G.run) return; G.x=clamp(e.clientX,40,G.W-40); $('#gpet').style.left=G.x+'px'; });
+$('#game').addEventListener('pointermove',e=>{ if(!G||!G.run) return; G.x=clamp(e.clientX-G.left,40,G.W-40); $('#gpet').style.left=G.x+'px'; });
+$('#game').addEventListener('pointerdown',e=>{ if(!G||!G.run) return; G.x=clamp(e.clientX-G.left,40,G.W-40); $('#gpet').style.left=G.x+'px'; });
 
 /* ---------- decay / refresh ---------- */
 function decay(p,dt){
