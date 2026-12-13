@@ -982,10 +982,10 @@ function scanDir(){
    · 순항 2.05 몸높이/초(=286 world px/s), 0.5초 가속 · 도착 0.4초 감속
    · 몸높이/초 기준이라 위(멀리)로 갈수록 실제 속도는 depth 만큼 줄어든다
    · 직선이 아니라 최대 3.1 rad/s로 호를 그리며 방향을 바꾼다
-   · 러그(560,1040) 둘레 반경 250×92를 한 바퀴씩 돌고, 22%는 조금 멀리 간다
-   · 도착하면 0.42~1.37초(가끔 1.6~3.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
+   · 러그(560,1040) 둘레 반경 300×108을 한 바퀴씩 돌고, 22%는 조금 멀리 간다
+   · 도착하면 0.22~0.6초(가끔 0.8~1.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
 const ROAM_SPEED=312, ROAM_TURN=3.1;
-const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=250, ROAM_RY=92;
+const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=300, ROAM_RY=108;
 let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
 let roamHold=0;
 function gaitHzFor(sp){
@@ -1001,13 +1001,13 @@ function roamActive(){
 }
 function roamRest(){
   roam.state='rest';
-  roam.t = Math.random()<.15 ? 0.9+Math.random()*0.7 : 0.25+Math.random()*0.4;
+  roam.t = Math.random()<.12 ? 0.8+Math.random()*0.6 : 0.22+Math.random()*0.38;
 }
 function roamNext(){
   const wide = Math.random()<.22;
   const rx = wide?ROAM_RX*1.2:ROAM_RX, ry = wide?ROAM_RY*1.4:ROAM_RY;
   /* GIF처럼 러그를 크게 가로지른다 — 한 번에 1.0~2.1rad(코드 200~450px) 돌아간 지점 */
-  roam.ang += (Math.random()<.2?-1:1)*(1.0+Math.random()*1.1);
+  roam.ang += (Math.random()<.2?-1:1)*(1.1+Math.random()*1.2);
   const rr = 0.62+Math.random()*0.38;
   roam.x = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
   roam.y = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
