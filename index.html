@@ -581,7 +581,7 @@ function camFollow(dt){
 
 /* ---------- pet drawing ---------- */
 /* ---------- pet drawing : v5 4x4 스프라이트 시트 + 캔버스 ---------- */
-const PET_BASE_H = 106;              // depth=1 일 때 화면 속 몸 높이(px) — 예전의 절반 이하
+const PET_BASE_H = 140;              // depth=1 일 때 화면 속 몸 높이(world px) — 예전의 2/3 수준
 const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
