@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""몽글펫 모션 규칙 검사 (v6) — index.html 의 chooseFrame/scanDir 실제 코드를 그대로 불러와 돌린다.
+
+규칙
+ 1) 걷기/달리기 중에는 애교 컷(row 3 col 1~3)이 절대 나오면 안 된다.
+ 2) 좌·우·대각선·아래 이동 = row 0 (빠르면 row 2, 호두는 row 0), 위 이동 = row 1.
+ 3) 좌우 방향 전환만 정면 컷(row 3 col 0)을 약 110ms 경유한다.
+ 4) 가만히 있으면 row 3 col 0 고정.
+ 5) 애교는 showCute() 가 살아있는 동안만 row 3 col 1~3 을 순환한다.
+
+사용: python3 tools/motion_check.py   (quickjs 모듈 필요)
+"""
+import json
+import os
+import sys
+
+try:
+    import quickjs
+except ImportError:
+    sys.exit('quickjs 모듈이 필요합니다: pip install quickjs')
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+spr = json.load(open(os.path.join(ROOT, 'spr.json'), encoding='utf-8'))
+
+
+def grab(name):
+    i = html.index('function ' + name + '(')
+    j = html.index('{', i)
+    depth = 0
+    for k in range(j, len(html)):
+        if html[k] == '{':
+            depth += 1
+        elif html[k] == '}':
+            depth -= 1
+            if depth == 0:
+                return html[i:k + 1]
+    raise SystemExit('not found: ' + name)
+
+
+HARNESS = """
+const SPR = %s;
+let animClock=0, walkFrame=0, lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
+let anim={row:3,col:0,mirror:false}, turn=null, dir='R', faceCooldown=0, turnDur=110;
+let vx=0, vy=0, px=0, py=0, now=0, face=1, pose='happy', picked=false;
+const CUTE_CYCLE=[1,2,1,3];
+let pet={id:'cloud',sleeping:false};
+function dust(){}
+function sndTurn(){}
+function startTurn(to){ if(turn||now<faceCooldown) return; if(to===dir) return;
+  turn={t0:now,dur:turnDur,from:dir,to}; faceCooldown=now+200; }
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+function showCute(ms){ if(now>=cuteUntil) cuteStart=now; cuteUntil=Math.max(cuteUntil,now+ms); }
+""" % json.dumps(spr)
+
+HARNESS += grab('chooseFrame') + '\n' + grab('scanDir') + '\n'
+
+HARNESS += r"""
+function reset(){
+  animClock=0; walkFrame=0; lastFrameCol=-1; sideDir='R'; cuteUntil=0; cuteStart=0;
+  anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=0;
+  pose='happy'; picked=false;
+}
+function tick(dt, nvx, nvy, moving){
+  vx=nvx; vy=nvy;
+  if(Math.abs(vx)>14) sideDir = vx<0?'L':'R';
+  const speed=Math.hypot(vx,vy);
+  const w = moving && speed>14;
+  if(w && !turn) scanDir();
+  if(turn){ const p=(now-turn.t0)/turn.dur; if(p>=1){ dir=turn.to; face=(dir==='R'?'1':'-1')*1; turn=null; } }
+  now += dt*1000;
+  chooseFrame(now,dt,w,speed,pet);
+  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn};
+}
+function walk(vxx,vyy,frames){ reset(); const o=[]; for(let i=0;i<frames;i++) o.push(tick(1/60,vxx,vyy,true)); return o; }
+function idle(sec){ reset(); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
+function cute(sec){ reset(); showCute(1500); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
+function reverse(frames){ reset(); const o=[];
+  for(let i=0;i<frames;i++) o.push(tick(1/60,180,0,true));
+  for(let i=0;i<frames;i++) o.push(tick(1/60,-180,0,true)); return o; }
+"""
+
+ctx = quickjs.Context()
+ctx.eval(HARNESS)
+
+IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol"]
+SCEN = {
+    'down-slow': (0, 120), 'down-fast': (0, 250), 'diag-down-left': (-110, 110),
+    'diag-down-right': (110, 110), 'right': (160, 0), 'left': (-160, 0),
+    'up': (0, -130), 'up-left': (-90, -90), 'run-right': (300, 0), 'run-down': (0, 300),
+}
+fail = []
+
+
+def run(js):
+    return json.loads(ctx.eval('JSON.stringify(' + js + ')'))
+
+
+for pid in IDS:
+    ctx.eval("pet={id:'%s',sleeping:false};" % pid)
+    run_map = spr[pid].get('run', 1)
+    for name, (vx, vy) in SCEN.items():
+        fr = run('walk(%d,%d,150)' % (vx, vy))
+        bad = [f for f in fr if f['row'] == 3 and f['col'] > 0]
+        rows = sorted({f['row'] for f in fr})
+        if bad:
+            fail.append('%s/%s: 걷는데 애교 컷 %d프레임' % (pid, name, len(bad)))
+        if name.startswith('down') or name.startswith('diag') or name in ('right', 'left'):
+            want = {0, 2} if 'fast' in name or name.startswith('run') else {0}
+            if run_map == 0:
+                want = {0}
+            if not set(rows) & want:
+                fail.append('%s/%s: 행 %s (기대 %s)' % (pid, name, rows, sorted(want)))
+        if name == 'up' and 1 not in rows:
+            fail.append('%s/up: 뒷모습(row 1) 아님 %s' % (pid, rows))
+        if name.startswith('run') and 'run-right' == name:
+            want_row = 0 if run_map == 0 else 2
+            if want_row not in rows:
+                fail.append('%s/run-right: 행 %s (기대 %d)' % (pid, rows, want_row))
+    # 가만히 30초: 항상 row 3 col 0
+    bad = [f for f in run('idle(30)') if not (f['row'] == 3 and f['col'] == 0)]
+    if bad:
+        fail.append('%s/idle: 가만히 있는데 다른 컷 %d프레임' % (pid, len(bad)))
+    # 애교: col 1~3 순환 후 row 3 col 0 으로 복귀
+    seq = []
+    for f in run('cute(2.5)'):
+        if not seq or seq[-1] != f['col']:
+            seq.append(f['col'])
+    if not set(seq) & {1, 2, 3}:
+        fail.append('%s/cute: 애교 컷이 안 나옴 %s' % (pid, seq))
+    if seq[-1] != 0:
+        fail.append('%s/cute: 애교가 끝나도 기본 컷으로 안 돌아옴 %s' % (pid, seq))
+
+# 좌우 반전: 정면 컷 경유 후 반대 방향 옆모습
+fr = run('reverse(60)')
+turns = [f for f in fr if f['turn']]
+if not turns:
+    fail.append('reverse: 방향 전환(턴)이 없음')
+elif sorted({f['col'] for f in turns}) != [0] or sorted({f['row'] for f in turns}) != [3]:
+    fail.append('reverse: 턴 중 컷이 정면(row 3 col 0)이 아님')
+after = fr[60 + len(turns):]
+if after and not all(f['row'] == 0 for f in after):
+    fail.append('reverse: 턴 뒤 옆모습(row 0) 아님')
+ms = round(len(turns) * 16.7)
+if not (80 <= ms <= 200):
+    fail.append('reverse: 턴 길이 %dms (100~120ms 목표)' % ms)
+
+print('9종 캐릭터 × %d가지 이동 + 가만히 + 애교 + 방향전환 검사' % len(SCEN))
+print('turn 길이: 약 %dms (%d프레임)' % (ms, len(turns)))
+if fail:
+    print('실패 %d건' % len(fail))
+    for f in fail:
+        print(' -', f)
+    sys.exit(1)
+print('통과: 걷는 동안 애교 컷 0, 이동 행 규칙·가만히 정면 컷·애교 순환 모두 정상')

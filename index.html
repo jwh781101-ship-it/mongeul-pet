@@ -553,7 +553,7 @@ let px=560, py=1010, vx=0, vy=0, face=1, pose='happy', curArt='';
 let dir='R';   // 바라보는 방향 L/R/U/D — 4x4 시트의 행 선택에 쓴다
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
 let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0;
-let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=130;
+let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=110;
 const toWorld=(cx,cy)=>{ const r=room.getBoundingClientRect(); return [(cx-r.left)/Z+camX, (cy-r.top)/Z]; };
 const toScreen=(wx,wy)=>{ const r=room.getBoundingClientRect(); return [(wx-camX)*Z, wy*Z]; };
 const depth = ()=>0.86 + 0.30*clamp((py-HZ)/(YMAX-HZ),0,1);
@@ -585,7 +585,16 @@ const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
 let anim={row:3,col:0,mirror:false};
-let nextEmote=0, emoteUntil=0, emoteCol=0, lastFrameCol=-1;
+let lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
+/* 애교 컷: 4x4 시트의 마지막 줄(row 3) col 1~3 = 손흔들기·눈웃음·박수.
+   이 컷들은 '만져줄 때'만 나온다. 걷기·가만히 있기에서는 절대 쓰지 않는다. */
+const CUTE_CYCLE=[1,2,1,3];
+function showCute(ms=1400){
+  const p=P(); if(!p||p.sleeping) return;
+  if(NOW()>=cuteUntil) cuteStart=NOW();
+  cuteUntil=Math.max(cuteUntil,NOW()+ms);
+}
+function stopCute(){ cuteUntil=0; cuteStart=0; }
 
 function loadSheet(id){
   const S=SPR[id]; if(!S) return null;
@@ -645,37 +654,35 @@ function poseNow(){
   return 'happy';
 }
 function setPose(p){ if(pose!==p){ pose=p; drawPet(); } }
-/* 방향·상태에 따라 16컷 중 어느 칸을 그릴지 고른다 */
+/* 방향·상태에 따라 16컷 중 어느 칸을 그릴지 고른다.
+   ① 걷기/달리기 = 걷기 줄(row 0·1·2)만 ② 가만히 = 정면 앉기(row 3 col 0)만
+   ③ 애교(row 3 col 1~3) = 만져줄 때(strokePet·tapPet·간식·보상)만 */
 function chooseFrame(now,dt,walking,speed,p){
   const S=SPR[p.id]||{run:1};
   let row=3, col=0, mirror=false;
   const step=(fr)=>{ animClock+=dt*1000; if(animClock>=fr){ animClock-=fr; walkFrame=(walkFrame+1)%4; } };
-  if(turn){                                   // 몸 돌기: 정면 컷으로 잠깐 경유 (카드 뒤집힘 없음)
+  // 위로 가는 중인지: 세로 속도가 뚜렷하고 가로보다 클 때
+  const goingUp = vy < -20 && Math.abs(vy) >= Math.abs(vx);
+  if(turn){                                   // 몸 돌기: 정면 컷(row 3 col 0)만 110ms 경유
     row=3; col=0; animClock=0;
   } else if(p.sleeping){
     row=3; col=2;                             // 눈 감은 컷으로 쿨쿨
   } else if(walking && !picked){
-    if(dir==='L'||dir==='R'){                 // 측면 걷기 / 달리기
-      const run = S.run && Math.abs(vx)>205;
-      row = run?2:0; mirror = dir==='L';
+    /* 걷는 동안에는 애교 컷(row 3 col 1~3)을 절대 쓰지 않는다 */
+    if(goingUp){                              // 위로 = 뒷모습 걷기
+      row=1; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
+    } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
+      const run = S.run && speed>205;
+      row = run?2:0; mirror = sideDir==='L';
       step(run?92:Math.max(78,Math.min(126,122-speed*0.055)));
       col=walkFrame%4;
-    } else if(dir==='U'){                     // 위로 = 뒷모습
-      row=1; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
-    } else {                                  // 아래로 = 정면
-      row=3; step(Math.max(112,Math.min(158,152-speed*0.05))); col=walkFrame%4;
     }
   } else if(picked){
-    row=3; col=1;                             // 들려서 발버둥
-  } else if(pose==='sulk'){
-    row=3; col=3;
-  } else if(pose==='lie'){
+    row=3; col=1;                             // 들려서 발버둥(만져주는 중)
+  } else if(now<cuteUntil){                   // 만져줄 때만: 손흔들기·눈웃음·박수 반복
+    col=CUTE_CYCLE[Math.floor((now-cuteStart)/340)%CUTE_CYCLE.length];
+  } else {                                    // 가만히 = 기본 정면 앉기 컷(졸림·시무룩 포함)
     row=3; col=0;
-  } else {                                    // 서 있기: 가끔 손흔들기·웃기·박수
-    if(now>emoteUntil && now>nextEmote){
-      emoteUntil=now+1150; emoteCol=1+((Math.random()*3)|0); nextEmote=now+5200+Math.random()*5400;
-    }
-    col = now<emoteUntil? emoteCol : 0;
   }
   if(col!==lastFrameCol && !turn && row===0 && (col===1||col===3)) dust(px,py,1);
   lastFrameCol=col;
@@ -886,14 +893,13 @@ function startTurn(to){
   sndTurn();
   if(Math.random()<.4) dust(px,py,2);
 }
-/* 지금 속도 방향으로 4방향 중 하나를 고른다. 대각선 흔들림을 막으려 비율 조건을 둔다. */
+/* 좌우로 걸을 때만 정면 컷을 거쳐 몸을 돌린다. 위·아래 이동은 행(row)만 바꾸므로
+   dir 은 'L'/'R' 두 값만 갖는다. */
 function scanDir(){
   const ax=Math.abs(vx), ay=Math.abs(vy);
-  if(ax<16 && ay<16) return;
-  let nd=dir;
-  if(ax>=ay*1.5) nd = vx<0?'L':'R';
-  else if(ay>=ax*1.5) nd = vy<0?'U':'D';
-  else return;
+  if(ax<18) return;                    // 세로 이동만 하면 좌우 방향은 그대로
+  if(vy<0 && ay>ax*0.85) return;        // 위로 가는 중이면 정면 경유 없이 바로 뒷모습(row 1)
+  const nd = vx<0?'L':'R';
   if(nd!==dir) startTurn(nd);
 }
 function updateMotion(now,dt){
@@ -922,6 +928,7 @@ function updateMotion(now,dt){
   }
   px=clampX(px); py=clampY(py);
   speed=Math.hypot(vx,vy);
+  if(Math.abs(vx)>14) sideDir = vx<0?'L':'R';   // 측면 걷기 미러는 실제 가로 속도로 정한다
   walking=!picked && !p.sleeping && speed>14;
 
   // ---- 방향 전환 ----
@@ -1085,6 +1092,7 @@ function onUp(e){
 let strokeCombo=0, strokeComboT=0;
 function strokePet(){
   const p=P(); if(!p||p.sleeping) return;
+  showCute(1300);                       // 쓰다듬는 동안만 애교 모션
   heartBurst(1); sndPurr(); p.fun=clamp(p.fun+2); addBond(1); addXP(1);
   S.stats.strokes=(S.stats.strokes||0)+1;
   bumpDaily('stroke');
@@ -1102,7 +1110,7 @@ function landBounce(){
 function tapPet(){
   const p=P(); if(!p) return;
   if(p.sleeping){ p.sleeping=false; p.t=Date.now(); say(rnd(GENERAL.wake)); motionEl.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:300}); drawPet(); refresh(); save(); return; }
-  sndTap(); heartBurst(1); sparkle(2); p.fun=clamp(p.fun+3); addBond(1); addXP(1); bumpDaily('tap');
+  sndTap(); showCute(1100); heartBurst(1); sparkle(2); p.fun=clamp(p.fun+3); addBond(1); addXP(1); bumpDaily('tap');
   say(Math.random()<.5 ? rnd(PETS[p.id].taps) : rnd(GENERAL.tap), 1800);
   motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-14px) scale(.96,1.06)'},{transform:'translateY(0) scale(1.06,.94)'},{transform:'translateY(0) scale(1,1)'}],{duration:460,easing:'ease-out'});
   refresh();
@@ -1130,7 +1138,7 @@ async function doFeed(f){
     await wait(30); e.style.top=(fy0-16)+'px'; await wait(520); beep(420,.05);
     await goTo(fx0,fy0,220); e.remove();
     p.hunger=clamp(p.hunger+f.h); p.fun=clamp(p.fun+f.f); if(f.en) p.energy=clamp(p.energy+f.en);
-    say(rnd(GENERAL.feed)); heartBurst(f.c>=6?3:2); gainXP(f.xp); addBond(2);
+    say(rnd(GENERAL.feed)); showCute(1800); heartBurst(f.c>=6?3:2); gainXP(f.xp); addBond(2);
     S.stats.feeds=(S.stats.feeds||0)+1; bumpDaily('feed');
     motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-4px) scale(1.04,.96)'},{transform:'translateY(0) scale(1,1)'}],{duration:240,iterations:3});
   } finally { busy=false; refresh(); save(); }
@@ -1179,7 +1187,7 @@ function throwSnack(wx,wy){
         setTimeout(()=>{ heartBurst(2); sndPop(); sparkle(4); }, 260);
         dash.then(async()=>{
           motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-26px) scale(.94,1.08)'},{transform:'translateY(0) scale(1.06,.94)'},{transform:'translateY(0) scale(1,1)'}],{duration:520});
-          await wait(180); heartBurst(1); say(rnd(['잡았다!','냠!','내 거야!','또 던져 줘!']),1800); gainXP(3);
+          await wait(180); heartBurst(1); showCute(1500); say(rnd(['잡았다!','냠!','내 거야!','또 던져 줘!']),1800); gainXP(3);
           busy=false; refresh(); save(); res(true);
         });
       }
@@ -1227,7 +1235,7 @@ function endFeather(){
   const hits=feather.hits;
   clearInterval(feather.timer); feather.el.remove(); feather=null; lure=null; hint('',1);
   const p=P();
-  if(hits>=3){ p.fun=clamp(p.fun+12); gainXP(6); addBond(3); bumpDaily('play'); addCookies(2,true); sndCoin(); toast('깃털 놀이 성공! 🍪+2'); }
+  if(hits>=3){ p.fun=clamp(p.fun+12); gainXP(6); addBond(3); bumpDaily('play'); addCookies(2,true); sndCoin(); showCute(1600); toast('깃털 놀이 성공! 🍪+2'); }
   else { p.fun=clamp(p.fun+4); gainXP(2); }
   say(hits>=3?'너 완전 빠르다!':'다음엔 꼭 잡을 거야!',2200);
   refresh(); save();
@@ -1248,7 +1256,7 @@ async function doPlay(){
       beep(420+n*80,.08); await wait(120);
       await goTo(tx,ty,330); e.remove();
       motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-22px) scale(.95,1.07)'},{transform:'translateY(0) scale(1.05,.95)'},{transform:'translateY(0) scale(1,1)'}],{duration:480});
-      heartBurst(1); sndPop(); await wait(260);
+      heartBurst(1); sndPop(); showCute(1200); await wait(260);
       if(n<2){ await goTo(camX+vw/2+(Math.random()*120-60), clampY(HZ+160+Math.random()*300), 270); say(rnd(GENERAL.play)); }
     }
     p.fun=clamp(p.fun+28); p.energy=clamp(p.energy-9); say(rnd(GENERAL.play)); gainXP(8); addBond(4);
@@ -1355,7 +1363,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; snapCam(); drawPet(true); }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 function openMissions(){
   ensureDaily();
@@ -1445,7 +1453,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v4.0) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v6.0) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -1517,7 +1525,7 @@ function digTreasure(t){
     idleT=0;
     for(let i=0;i<4;i++){ dust(t.x,t.y,4); motionEl.animate([{transform:'rotate(-6deg) translateY(0)'},{transform:'rotate(6deg) translateY(-3px)'},{transform:'rotate(0)'}],{duration:180}); await wait(150); }
     S.stats.treasures=(S.stats.treasures||0)+1; bumpDaily('treasure');
-    const roll=Math.random(); const [sx,sy]=toScreen(t.x,t.y); sparkle(8,true,sx,sy-20); sndCoin();
+    const roll=Math.random(); const [sx,sy]=toScreen(t.x,t.y); sparkle(8,true,sx,sy-20); sndCoin(); showCute(1500);
     if(roll<.68){ const c=3+Math.floor(Math.random()*6); addCookies(c,true); toast('보물 발견! 🍪+'+c); }
     else if(roll<.92){ const h=1+Math.floor(Math.random()*3); addHearts(h,true); toast('보물 발견! 💗+'+h); }
     else { addCookies(12,true); toast('반짝반짝! 큰 보물 🍪+12'); confetti(10); }
@@ -1547,7 +1555,7 @@ function maybeEvent(dt){
     const gx=clampX(px), gy=py;
     const g=document.createElement('div'); g.className='gift'; g.textContent='🎁'; g.style.left=(gx+40)+'px'; g.style.top=(gy-10)+'px'; items.appendChild(g);
     say('이거 너 줄 거야!',2000);
-    g.addEventListener('pointerdown',e=>{ e.stopPropagation(); g.remove(); addCookies(5,true); addHearts(1,true); sndCoin(); confetti(8); say('받아 줘서 고마워!',1800); });
+    g.addEventListener('pointerdown',e=>{ e.stopPropagation(); g.remove(); addCookies(5,true); addHearts(1,true); sndCoin(); confetti(8); showCute(1500); say('받아 줘서 고마워!',1800); });
     setTimeout(()=>{ if(g.parentNode){ g.remove(); } },15000);
   } else if(r<.72){ // roll
     say('한 바퀴 굴러 볼까?',1500);
@@ -1763,12 +1771,18 @@ window.MP = {
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
   setFace(f){ startTurn(f>0?'R':'L'); },
-  state(){ return {px,py,vx,vy,face,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
+  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
+  /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
+  probe(ms=1200,step=70){
+    const out=[]; const t0=NOW();
+    return new Promise(res=>{ const id=setInterval(()=>{ const a=anim||{}; out.push({row:a.row,col:a.col,mirror:!!a.mirror,turn:!!turn,cute:NOW()<cuteUntil}); if(NOW()-t0>=ms){ clearInterval(id); res(out); } },step); });
+  },
   openMissions, openAdopt, openDecor, openAttend, openFeed, openPlay, openSettings, doFeed, doPlay,
   throwSnack, startAim, startFeather, toggleSleep, openGame, photo,
+  showCute, stopCute, stroke:()=>strokePet(), tap:()=>tapPet(), cuteLeft:()=>Math.max(0,cuteUntil-NOW()),
   digTreasure, spawnEvent:()=>{evT=0;}, endFeather, layout, setTurnDur:(ms)=>{turnDur=ms;}, getG:()=>G,
   lockCam:(v)=>{camLock=v===undefined?camX:v; if(v===null)camLock=null;},
-  forceFace:(f)=>{ if(turn) turn=null; dir=(f>0?'R':'L'); face=f; anim={row:3,col:0,mirror:false}; drawPet(true); },
+  forceFace:(f)=>{ if(turn) turn=null; dir=(f>0?'R':'L'); sideDir=dir; face=f; anim={row:3,col:0,mirror:false}; drawPet(true); },
   setFaceV5:(to)=>{ turn=null; faceCooldown=0; startTurn(to); },
   animState:()=>anim,
   cellSize:()=>({w:parseFloat(wrap.style.width)||0,h:parseFloat(wrap.style.height)||0}),
