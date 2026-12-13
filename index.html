@@ -111,7 +111,9 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 
 #props,#items{position:absolute;left:0;top:0;width:2000px;height:1300px;pointer-events:none}
 .prop{position:absolute;transform:translate(-50%,-100%);line-height:1;filter:drop-shadow(0 5px 4px #0003)}
-#night{position:absolute;inset:0;z-index:1800;background:linear-gradient(#2a2f7a66,#1a1f4a55);mix-blend-mode:multiply;pointer-events:none;opacity:0;transition:opacity 1s}
+/* v11: 밤에는 방 전체를 곱셈(multiply)으로 어둡게 덮지 않는다 — 저녁·밤에도 방 안은 따뜻하고 밝다.
+   밤 표현은 창밖(#window.night·#sky.night)에만 남기고, 방 안에는 아주 옅은 따뜻한 빛만 얹는다. */
+#night{position:absolute;inset:0;z-index:1800;background:linear-gradient(#ffcf9e30,#ffb87714);mix-blend-mode:soft-light;pointer-events:none;opacity:0;transition:opacity 1s}
 #night.on{opacity:1}
 #lampGlow{position:absolute;left:930px;top:110px;width:520px;height:520px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(#ffd98a55,transparent 65%);opacity:0;transition:opacity 1s;pointer-events:none;z-index:1799}
 #lampGlow.on{opacity:1}
@@ -123,7 +125,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 
 /* ---------- pet ---------- */
 #petwrap{position:absolute;left:0;top:0;z-index:10;will-change:transform;transform-origin:50% 100%}
-#petshadow{position:absolute;left:50%;bottom:-7px;height:16px;transform:translateX(-50%);background:radial-gradient(#00000066,transparent 70%);border-radius:50%;z-index:-1;transition:opacity .2s}
+#petshadow{position:absolute;left:50%;bottom:-6px;height:14px;transform:translateX(-50%);background:radial-gradient(#00000066,transparent 70%);border-radius:50%;z-index:-1;transition:opacity .2s}
 #motion{width:100%;height:100%;transform-origin:50% 100%;position:relative}
 /* v5: 16컷 스프라이트 시트를 캔버스에 한 장으로 그린다 (프레임 교체 시 번쩍임 없음) */
 #petcv{width:100%;height:100%;display:block;pointer-events:none;image-rendering:auto;transform:translateZ(0);filter:drop-shadow(0 4px 3px #0000001f)}
@@ -203,14 +205,15 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #sheetBg{position:fixed;inset:0;background:#0006;z-index:50;display:none;backdrop-filter:blur(1px)}
 #sheetBg.on{display:block}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#fffaf2;border-radius:26px 26px 0 0;
-  padding:16px calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));z-index:51;max-height:84dvh;overflow:auto;-webkit-overflow-scrolling:touch;
+  padding:16px calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));z-index:51;max-height:84dvh;overflow:auto;
   transform:translateY(105%);transition:transform .3s cubic-bezier(.3,1.2,.5,1),visibility 0s .32s;box-shadow:0 -8px 30px #0002;visibility:hidden}
 #sheet.on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.3,1.2,.5,1),visibility 0s}
 #sheet h2{margin:0 0 10px;font-size:20px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 #sheet h2 button{border:0;background:#f3e3cd;border-radius:50%;width:34px;height:34px;font-size:16px;flex:none}
 .sub{font-size:13px;color:var(--ink2);line-height:1.5;margin:-4px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.card{background:#fff;border-radius:18px;padding:10px;text-align:center;box-shadow:0 2px 0 #e8c9a0;border:3px solid transparent;position:relative;overflow:hidden}
+.card{background:#fff;border-radius:18px;padding:10px;text-align:center;box-shadow:0 2px 0 #e8c9a0;border:3px solid transparent;position:relative}
+/* v11: iOS에서 스크롤로 뒤늦게 보인 카드의 사진이 빈 채로 남던 문제 — 카드에 클리핑(overflow)을 두지 않는다 */
 .card.sel{border-color:var(--pink)}
 .card img{height:86px;width:auto;max-width:100%;display:block;margin:0 auto 2px;pointer-events:none;object-fit:contain}
 .card .t{font-size:16px;font-weight:900}
@@ -585,7 +588,7 @@ function camFollow(dt){
 
 /* ---------- pet drawing ---------- */
 /* ---------- pet drawing : v5 4x4 스프라이트 시트 + 캔버스 ---------- */
-const PET_BASE_H = 140;              // depth=1 일 때 화면 속 몸 높이(world px) — 예전의 2/3 수준
+const PET_BASE_H = 108;              // depth=1 일 때 화면 속 몸 높이(world px) — v11: 방·가구 비율에 맞게 140에서 약 23% 더 줄였다
 const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
@@ -1151,7 +1154,7 @@ let giftT=0;
 let pd=null;
 function petRectScreen(){
   const r=wrap.getBoundingClientRect();
-  return {l:r.left-14,t:r.top-16,r:r.right+14,b:r.bottom+10};
+  return {l:r.left-12,t:r.top-14,r:r.right+12,b:r.bottom+8};
 }
 room.addEventListener('pointerdown', onDown);
 room.addEventListener('pointermove', onMove);
@@ -1190,7 +1193,7 @@ function onMove(e){
   if(!pd) return;
   const d=Math.hypot(e.clientX-pd.x,e.clientY-pd.y); pd.moved+=d; pd.path+=d; pd.x=e.clientX; pd.y=e.clientY;
   if(pd.kind==='pet'){
-    if(pd.pick){ const [wx,wy]=toWorld(e.clientX,e.clientY); px=clampX(wx); py=clampY(wy+30); vx*=0.4; vy*=0.4; const pr=petRectScreen(); if(Math.random()<.2) heartBurst(0); return; }
+    if(pd.pick){ const [wx,wy]=toWorld(e.clientX,e.clientY); px=clampX(wx); py=clampY(wy+24); vx*=0.4; vy*=0.4; const pr=petRectScreen(); if(Math.random()<.2) heartBurst(0); return; }
     if(pd.moved>12){ clearTimeout(pd.hold); 
       if(pd.path>70){ pd.path=0; strokePet(); }
     }
@@ -1306,7 +1309,7 @@ function throwSnack(wx,wy){
   const el=document.createElement('div'); el.className='toy treat'; el.textContent=rnd(['🍪','🍖','🥕','🍓','🍩']);
   el.style.zIndex=String(10+Math.round(wy)+2);   /* v10: 펫과 같은 깊이로 정렬 — 펫 뒤에 놓인 간식은 펫 몸에 가린다 */
   items.appendChild(el);
-  const sx=px, sy=py-60, dur=520, t0=NOW();
+  const sx=px, sy=py-52, dur=520, t0=NOW();
   el.style.left=sx+'px'; el.style.top=sy+'px';
   return new Promise(res=>{
     function fly(now){
@@ -1362,7 +1365,7 @@ function startFeather(){
     if(NOW()>t.until || !P() || sheetOpen()){
       endFeather(); return;
     }
-    if(Math.hypot(px-t.x,py-t.y)<80 && NOW()-t.last>420){
+    if(Math.hypot(px-t.x,py-t.y)<66 && NOW()-t.last>420){
       t.last=NOW(); t.hits++; heartBurst(1); sndPop(); burstSparkAt(t.x,t.y);
       P().fun=clamp(P().fun+3); addBond(1);
       if(t.hits%4===0) say(rnd(['잡을 뻔!','여기! 여기!','또 도망가?']),1500);
@@ -1494,7 +1497,7 @@ function openAdopt(){
     const lockLevel = id==='byeol' && ownedCount()<4;
     return `<div class="card ${cur?'sel':''} ${own?'':'locked'}">
       ${lockLevel?'<div class="badge">🔒 전설</div>':''}
-      <img src="i5_${id}.png" alt="">
+      <img src="i5_${id}.png" alt="${pt.name}" data-pid="${id}" width="${(THUMB_DIM[id]||[180,217])[0]}" height="${(THUMB_DIM[id]||[180,217])[1]}" loading="eager" decoding="eager" onerror="thumbFail(this,'${id}')">
       <div class="t">${own?S.pets[id].name:pt.name} ${stageOf(S.pets[id]||{lv:1})?'⭐':''}</div>
       <div class="d">${own? (S.pets[id].lv>=8?'반짝이는 모습':S.pets[id].lv>=4?'한 뼘 큰 모습':'아기 ')+' · '+bondName(S.pets[id].bond||0) : pt.desc}</div>
       <button class="pill ${own?(cur?'green':''):(S.cookies<pt.price||lockLevel?'gray':'')}" data-id="${id}" data-own="${own?1:0}" data-lock="${lockLevel?1:0}">${own?(cur?'함께 있는 중':'만나러 가기'):(lockLevel?'친구 4명 필요':(pt.price?'🍪 '+pt.price+' 입양':'무료 입양'))}</button>
@@ -1502,6 +1505,7 @@ function openAdopt(){
   }).join('');
   sheet('친구들 🐾', `<div class="sub">내 쿠키 🍪 ${S.cookies} · 모은 친구 ${ownedCount()}/${PET_IDS.length}</div><div class="grid">${list}</div>`,
   ()=>{
+    requestAnimationFrame(paintThumbs);
     document.querySelectorAll('.card .pill').forEach(b=>b.onclick=()=>{
       const id=b.dataset.id, pt=PETS[id];
       if(b.dataset.lock==='1'){ toast('친구를 4명 먼저 만나면 열려요 🔒'); return; }
@@ -1518,6 +1522,37 @@ function openAdopt(){
 function variantReset(){ pose='happy'; }
 function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
+/* ---------- friend thumbnails (v11) ----------
+   친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
+   그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
+const thumbImg={};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216]};
+function preloadThumbs(){
+  for(const id of PET_IDS){
+    if(thumbImg[id]) continue;
+    const im=new Image(); im.decoding='async'; im.src=`i5_${id}.png`; thumbImg[id]=im;
+    if(im.decode){ try{ im.decode().catch(()=>{}); }catch(e){} }
+  }
+}
+function thumbFail(im,id){
+  const n=(+im.dataset.try||0)+1; im.dataset.try=n;
+  if(n<=2){ im.src=`i5_${id}.png?r=${n}${Date.now()}`; return; }
+  im.style.visibility='hidden';              // 끝까지 못 뜨면 빈칸 대신 장난감 아이콘으로
+  if(!im.nextElementSibling || !im.nextElementSibling.classList.contains('ph')){
+    im.insertAdjacentHTML('afterend', `<div class="ph" style="height:86px;display:flex;align-items:center;justify-content:center;font-size:38px;opacity:.45">${(PETS[id]&&PETS[id].toy)||'🐾'}</div>`);
+  }
+}
+function paintThumbs(){
+  document.querySelectorAll('#sheet .card img[data-pid]').forEach(im=>{
+    if(im.complete && !im.naturalWidth) im.src=`i5_${im.dataset.pid}.png?r=${Date.now()}`;
+  });
+}
+let thumbScrollT=0;
+document.addEventListener('scroll', e=>{
+  const s=e.target; if(!s || s.id!=='sheet') return;
+  if(thumbScrollT) return;
+  thumbScrollT=setTimeout(()=>{ thumbScrollT=0; paintThumbs(); },140);
+}, true);
 function openMissions(){
   ensureDaily();
   const html=(S.missions.list||[]).map(m=>{
@@ -1824,7 +1859,7 @@ function refresh(){
 
 /* ---------- starter ---------- */
 function starter(){
-  const html=`<div class="sub">처음 한 마리는 무료예요. 나머지 친구들은 쿠키를 모아 만나요.</div><div class="grid">${PET_IDS.filter(id=>id!=='byeol').map(id=>`<div class="card"><img src="i5_${id}.png" alt=""><div class="t">${PETS[id].name}</div><div class="d">${PETS[id].desc}</div><button class="pill" data-id="${id}">함께하기</button></div>`).join('')}</div>`;
+  const html=`<div class="sub">처음 한 마리는 무료예요. 나머지 친구들은 쿠키를 모아 만나요.</div><div class="grid">${PET_IDS.filter(id=>id!=='byeol').map(id=>`<div class="card"><img src="i5_${id}.png" alt="${PETS[id].name}" data-pid="${id}" width="${(THUMB_DIM[id]||[180,217])[0]}" height="${(THUMB_DIM[id]||[180,217])[1]}" loading="eager" decoding="eager" onerror="thumbFail(this,'${id}')"><div class="t">${PETS[id].name}</div><div class="d">${PETS[id].desc}</div><button class="pill" data-id="${id}">함께하기</button></div>`).join('')}</div>`;
   sheet('첫 친구를 골라요 💕',html,()=>{
     $('#sx').style.display='none';
     document.querySelectorAll('.card .pill').forEach(b=>b.onclick=()=>{
@@ -1892,7 +1927,7 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 /* tiny boot */
 ensureDaily();
 requestAnimationFrame(frame);
-applyRoom(); layout();
+applyRoom(); layout(); preloadThumbs();
 if(!S.cur||!S.pets[S.cur]){
   $('#petName').textContent='몽글펫';
   drawStarterArt();

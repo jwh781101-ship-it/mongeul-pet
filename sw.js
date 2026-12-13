@@ -1,6 +1,7 @@
 /* 몽글펫 service worker — network first so new versions land quickly */
-const C = 'mongeul-v10';
-const CORE = ['./', './index.html', './spr.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png'];
+const C = 'mongeul-v11';
+const CORE = ['./', './index.html', './spr.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png',
+  './i5_cloud.png', './i5_cheese.png', './i5_bori.png', './i5_mong.png', './i5_mochi.png', './i5_pong.png', './i5_lulu.png', './i5_hodu.png', './i5_byeol.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(C);
