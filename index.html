@@ -740,7 +740,7 @@ function chooseFrame(now,dt,walking,speed,p){
       row = frontMode?4:5; mirror = frontMode?false:downMirror;
       col=walkFrame%4;
     } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
-      const run = S.run && speed>205;
+      const run = S.run && speed>320;
       row = run?2:0; mirror = sideDir==='L';
       col=walkFrame%4;
     }
@@ -985,7 +985,7 @@ function scanDir(){
    · 직선이 아니라 최대 3.1 rad/s로 호를 그리며 방향을 바꾼다
    · 러그(560,1040) 둘레 반경 250×92를 한 바퀴씩 돌고, 22%는 조금 멀리 간다
    · 도착하면 0.42~1.37초(가끔 1.6~3.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
-const ROAM_SPEED=286, ROAM_TURN=3.1;
+const ROAM_SPEED=260, ROAM_TURN=3.1;
 const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=250, ROAM_RY=92;
 let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
 let roamHold=0;
@@ -998,15 +998,17 @@ function roamActive(){
 }
 function roamRest(){
   roam.state='rest';
-  roam.t = Math.random()<.25 ? 1.6+Math.random()*1.8 : 0.42+Math.random()*0.95;
+  roam.t = Math.random()<.25 ? 1.1+Math.random()*1.1 : 0.35+Math.random()*0.55;
 }
 function roamNext(){
   const wide = Math.random()<.22;
   const rx = wide?ROAM_RX*1.2:ROAM_RX, ry = wide?ROAM_RY*1.4:ROAM_RY;
-  roam.ang += (Math.random()<.22?-1:1)*(0.7+Math.random()*1.5);
-  const rr = 0.45+Math.random()*0.55;
+  /* GIF처럼 러그를 크게 가로지른다 — 한 번에 1.0~2.1rad(코드 200~450px) 돌아간 지점 */
+  roam.ang += (Math.random()<.2?-1:1)*(1.0+Math.random()*1.1);
+  const rr = 0.62+Math.random()*0.38;
   roam.x = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
   roam.y = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
+  roam.x = clampX(roam.x + (Math.random()*60-30));
   roam.state='walk';
 }
 function roamPause(ms){ roam.state='rest'; roam.t=1.1; roamHold=Math.max(roamHold,NOW()+(ms||1400)); }
@@ -1019,7 +1021,7 @@ function roamMove(dt){
     return;
   }
   const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
-  if(d<6){ roamRest(); return; }                 // 도착
+  if(d<6){ vx*=0.3; vy*=0.3; roamRest(); return; }   // 도착 — 남은 속도는 빠르게 지운다(미끄러짐 방지)
   const base=ROAM_SPEED*depth();
   const want=Math.min(base, d*3.0+26);           // 도착 100px 전부터 감속(GIF의 0.4초 감속)
   const sp=Math.hypot(vx,vy);

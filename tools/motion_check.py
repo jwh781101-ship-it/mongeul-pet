@@ -102,7 +102,7 @@ SCEN = {
     'down-slow': (0, 120), 'down-fast': (0, 250), 'diag-down-left': (-110, 110),
     'diag-down-right': (110, 110), 'right': (160, 0), 'left': (-160, 0),
     'up': (0, -130), 'up-left': (-90, -90), 'up-right': (90, -90),
-    'up-steep-left': (-40, -130), 'run-right': (300, 0), 'run-down': (0, 300),
+    'up-steep-left': (-40, -130), 'run-right': (340, 0), 'run-down': (0, 340),
 }
 fail = []
 
