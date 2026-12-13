@@ -1,4 +1,40 @@
-const C='mongeul-v2';
-self.addEventListener('install',e=>{self.skipWaiting()});
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())await caches.delete(k);await self.clients.claim();const cs=await self.clients.matchAll({type:'window'});cs.forEach(c=>{try{c.navigate(c.url)}catch(err){}})})()));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r&&r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request)))});
+/* 몽글펫 service worker — network first so new versions land quickly */
+const C = 'mongeul-v4';
+const CORE = ['./', './index.html', './art.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png'];
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(C);
+    await Promise.all(CORE.map(u => c.add(new Request(u, {cache:'reload'})).catch(() => {})));
+    self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== C) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const r = await fetch(req, {cache:'no-cache'});
+        if (r && r.ok) { const c = await caches.open(C); c.put('./index.html', r.clone()); }
+        return r;
+      } catch (err) {
+        return (await caches.match(req)) || (await caches.match('./index.html')) || Response.error();
+      }
+    })());
+    return;
+  }
+  e.respondWith((async () => {
+    const cached = await caches.match(req);
+    const net = fetch(req).then(r => {
+      if (r && r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); }
+      return r;
+    }).catch(() => null);
+    return cached || (await net) || Response.error();
+  })());
+});

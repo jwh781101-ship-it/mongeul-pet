@@ -1,1 +1,19 @@
-{"name":"몽글펫","short_name":"몽글펫","start_url":"./index.html","display":"standalone","background_color":"#ffe9c9","theme_color":"#ffe9c9","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "몽글펫 - 귀여운 펫 키우기",
+  "short_name": "몽글펫",
+  "description": "귀여운 펫과 놀고, 쓰다듬고, 함께 자라는 힐링 펫 키우기",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "background_color": "#ffe9c9",
+  "theme_color": "#ffe9c9",
+  "categories": ["games", "lifestyle"],
+  "icons": [
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
