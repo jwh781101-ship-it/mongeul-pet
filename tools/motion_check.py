@@ -41,7 +41,9 @@ def grab(name):
 
 HARNESS = """
 const SPR = %s;
-let animClock=0, walkFrame=0, lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
+let animClock=0, walkFrame=0, lastFrameCol=-1, lastRow=-1, lastMirror=false, sideDir='R', cuteUntil=0, cuteStart=0;
+let walkPhase=0, gaitHz=1.6, lastStepAt=0;
+let fadeFrom=null, fadeT0=0, fadeDur=0;
 let anim={row:3,col:0,mirror:false}, turn=null, dir='R', faceCooldown=0, turnDur=110;
 let vx=0, vy=0, px=0, py=0, now=1000000, face=1, pose='happy', picked=false;
 let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
@@ -59,11 +61,12 @@ const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 function showCute(ms){ if(now>=cuteUntil) cuteStart=now; cuteUntil=Math.max(cuteUntil,now+ms); }
 """ % json.dumps(spr)
 
-HARNESS += grab('chooseFrame') + '\n' + grab('scanDir') + '\n'
+HARNESS += grab('gaitHzFor') + '\n' + grab('startFade') + '\n' + grab('fadeAlpha') + '\n' + grab('chooseFrame') + '\n' + grab('scanDir') + '\n'
 
 HARNESS += r"""
 function reset(){
-  animClock=0; walkFrame=0; lastFrameCol=-1; sideDir='R'; cuteUntil=0; cuteStart=0;
+  animClock=0; walkFrame=0; lastFrameCol=-1; lastRow=-1; lastMirror=false; sideDir='R'; cuteUntil=0; cuteStart=0;
+  walkPhase=0; gaitHz=1.6; fadeFrom=null; fadeT0=0; fadeDur=0;
   anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=1000000;
   pose='happy'; picked=false; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false;
   downSide='R'; downAnim=null; downFlipCd=0; downMode=false;
@@ -73,11 +76,12 @@ function tick(dt, nvx, nvy, moving){
   if(Math.abs(vx)>14) sideDir = vx<0?'L':'R';
   const speed=Math.hypot(vx,vy);
   const w = moving && speed>14;
+  if(w){ gaitHz=gaitHzFor(speed); walkPhase+=gaitHz*dt; walkFrame=Math.floor(walkPhase*4)%4; }
   if(w && !turn) scanDir();
   if(turn){ const p=(now-turn.t0)/turn.dur; if(p>=1){ dir=turn.to; face=(dir==='R'?'1':'-1')*1; turn=null; } }
   now += dt*1000;
   chooseFrame(now,dt,w,speed,pet);
-  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn,upSide,upMode,flip:!!upSideAnim};
+  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn,upSide,upMode,flip:!!upSideAnim,fadeDur,gaitHz:+gaitHz.toFixed(2),fadeFresh:!!(fadeDur>0 && (now-fadeT0)<=fadeDur+1)};
 }
 function walk(vxx,vyy,frames){ reset(); const o=[]; for(let i=0;i<frames;i++) o.push(tick(1/60,vxx,vyy,true)); return o; }
 function idle(sec){ reset(); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
@@ -190,6 +194,29 @@ if changes != 1:
     fail.append('upSwitch: 반전이 %d번 바뀜 (1번이어야 깜박임 없음)' % changes)
 flips = len([f for f in second if f['flip']])
 print('upSwitch: 왼쪽 위 전환 중 접힘 구간 %d프레임(약 %dms), 최종 %s' % (flips, round(flips * 16.7), second[-1]))
+
+# v8: 보행 박자·크로스페이드 검사 (레퍼런스 GIF: 순항 2.0~2.4 몸높이/초 = 2.5Hz 보행)
+def col_changes(fr):
+    seq, idx = [], []
+    for k, f in enumerate(fr):
+        if not seq or seq[-1] != f['col']:
+            seq.append(f['col']); idx.append(k)
+    return seq, idx
+
+for sp, lo, hi in ((286, 27, 34), (120, 16, 23)):
+    fr = run('walk(%d,0,180)' % sp)
+    seq, idx = col_changes(fr)
+    changes = len(idx) - 1
+    ok_order = all(seq[i + 1] == (seq[i] + 1) % 4 for i in range(len(seq) - 1))
+    if not ok_order:
+        fail.append('v8 보행 순서 깨짐 (속도 %d): %s' % (sp, seq[:12]))
+    if not (lo <= changes <= hi):
+        fail.append('v8 보행 박자 %d회/3초 (기대 %d~%d, 속도 %d)' % (changes, lo, hi, sp))
+    fresh = [idx[i] for i in range(1, len(idx)) if fr[idx[i]]['fadeFresh']]
+    if len(fresh) < changes * 0.9:
+        fail.append('v8 컷 전환 크로스페이드 누락 %d/%d (속도 %d)' % (changes - len(fresh), changes, sp))
+print('v8 보행: 286px/s %d회/3초, 120px/s %d회/3초 (컷 0→1→2→3 순서, 전환마다 크로스페이드)' % (
+    len(col_changes(run('walk(286,0,180)'))[1]) - 1, len(col_changes(run('walk(120,0,180)'))[1]) - 1))
 
 print('9종 캐릭터 × %d가지 이동 + 가만히 + 애교 + 방향전환 검사' % len(SCEN))
 print('turn 길이: 약 %dms (%d프레임)' % (ms, len(turns)))

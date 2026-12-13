@@ -552,11 +552,11 @@ let Z=1, vw=390, vh=844, camX=0, camGoalX=0, panUntil=0;
 let px=560, py=1010, vx=0, vy=0, face=1, pose='happy', curArt='';
 let dir='R';   // 바라보는 방향 L/R/U/D — 4x4 시트의 행 선택에 쓴다
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
-let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0;
+let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0, gaitHz=1.6, lastStepAt=0;
 let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=110;
 const toWorld=(cx,cy)=>{ const r=room.getBoundingClientRect(); return [(cx-r.left)/Z+camX, (cy-r.top)/Z]; };
 const toScreen=(wx,wy)=>{ const r=room.getBoundingClientRect(); return [(wx-camX)*Z, wy*Z]; };
-const depth = ()=>0.86 + 0.30*clamp((py-HZ)/(YMAX-HZ),0,1);
+const depth = ()=>0.84 + 0.34*clamp((py-HZ)/(YMAX-HZ),0,1);   // v8: GIF처럼 위로 갈수록 조금 더 작아진다
 
 function layout(){
   const r=room.getBoundingClientRect();
@@ -585,7 +585,16 @@ const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
 let anim={row:3,col:0,mirror:false};
-let lastFrameCol=-1, sideDir='R', cuteUntil=0, cuteStart=0;
+let lastFrameCol=-1, lastRow=-1, lastMirror=false, sideDir='R', cuteUntil=0, cuteStart=0;
+/* v8: GIF처럼 프레임 사이를 부드럽게 잇는다 — 같은 방향·같은 행에서 컷이 바뀔 때 34~72ms 크로스페이드 */
+let fadeFrom=null, fadeT0=0, fadeDur=0;
+function startFade(row,col,mirror,dur){ fadeFrom={row,col,mirror}; fadeT0=NOW(); fadeDur=dur; }
+function fadeAlpha(){
+  if(!fadeFrom||fadeDur<=0) return 1;
+  const t=(NOW()-fadeT0)/fadeDur;
+  if(t>=1){ fadeFrom=null; return 1; }
+  return clamp(t,0,1);
+}
 /* v7: 대각선 위 이동도 좌우를 나눈다.
    row 1 = '오른쪽 위 3/4 뒷모습' → 왼쪽 위로 갈 때는 같은 컷을 좌우 반전해서 쓴다.
    반전 순간에 몸이 홱 뒤집혀 보이지 않도록 가로로 살짝 접었다 펴는 전환을 넣는다. */
@@ -618,7 +627,7 @@ function loadSheet(id){
 function sheetReady(id){ const im=sheetImg[id]; return !!(im && im.complete && im.naturalWidth); }
 
 /* 시트의 한 칸을 캔버스에 그린다. 시트는 이미 디코딩된 한 장이라 프레임이 바뀌어도 번쩍이지 않는다. */
-function paintCell(id,row,col,mirror,sc,sx){
+function paintCell(id,row,col,mirror,sc,sx,fadeA,fadeFromCell){
   const S=SPR[id]; if(!S) return false;
   if(!sheetReady(id)) return false;
   const im=sheetImg[id];
@@ -635,7 +644,15 @@ function paintCell(id,row,col,mirror,sc,sx){
   if(cvx.imageSmoothingQuality) cvx.imageSmoothingQuality='high';
   // 가로 접기(sx)와 좌우 반전을 몸통 중심으로 함께 적용 — 발이 제자리에 있게
   cvx.translate(W/2,0); cvx.scale(sx*(mirror?-1:1),1); cvx.translate(-W/2,0);
-  cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
+  if(fadeFromCell && fadeA!=null && fadeA<1 && fadeFromCell.mirror===mirror){
+    // v8:이전 컷을 먼저 불투명하게 그리고 지금 컷을 alpha로 올린다 = 정확한 크로스페이드
+    cvx.drawImage(im, fadeFromCell.col*S.cw, fadeFromCell.row*S.ch, S.cw, S.ch, 0, 0, W, H);
+    cvx.globalAlpha=clamp(fadeA,0,1);
+    cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
+    cvx.globalAlpha=1;
+  } else {
+    cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
+  }
   return true;
 }
 /* 왼쪽 위 ↔ 오른쪽 위(또는 아래 3/4에서 좌우)로 갈아탈 때 몸이 도는 느낌: 가로를 1 → 0.2 → 1 로 접었다 편다. */
@@ -655,9 +672,11 @@ function drawPet(force){
   wrap.style.width=W+'px'; wrap.style.height=H+'px';
   const a=anim||{row:3,col:0,mirror:false};
   const sq=flipSquash();
-  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H+'|'+Math.round(sq*24);
+  const fa=fadeAlpha();
+  const faQ=Math.round(fa*20);
+  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H+'|'+Math.round(sq*24)+'|'+faQ+(fadeFrom?'|'+fadeFrom.row+':'+fadeFrom.col:'');
   if(!force && key===drawnKey) return;
-  if(!paintCell(p.id,a.row,a.col,a.mirror,sc,sq)) return;   // 디코딩 전이면 이전 화면 그대로
+  if(!paintCell(p.id,a.row,a.col,a.mirror,sc,sq,fa,fadeFrom)) return;   // 디코딩 전이면 이전 화면 그대로
   drawnKey=key;
   placeAcc();
 }
@@ -677,7 +696,7 @@ function setPose(p){ if(pose!==p){ pose=p; drawPet(); } }
 function chooseFrame(now,dt,walking,speed,p){
   const S=SPR[p.id]||{run:1};
   let row=3, col=0, mirror=false;
-  const step=(fr)=>{ animClock+=dt*1000; if(animClock>=fr){ animClock-=fr; walkFrame=(walkFrame+1)%4; } };
+  /* v8: 컷은 updateMotion의 보행 위상(walkPhase, gaitHz)에서 나온다 — 몸의 바운스와 발걸음 박자가 같은 위상을 공유한다 */
   // 대각선 위: 세로 성분이 충분하면 3/4 뒷모습(row 1). 위로 갈 때도 좌우를 나눈다.
   const ax=Math.abs(vx), ay=Math.abs(vy);
   if(vy < -18){ if(!upMode && ay>ax*UP_IN) upMode=true; else if(upMode && ay<ax*UP_OUT) upMode=false; }
@@ -716,14 +735,13 @@ function chooseFrame(now,dt,walking,speed,p){
   } else if(walking && !picked){
     /* 걷는 동안에는 애교 컷(row 3 col 1~3)을 절대 쓰지 않는다 */
     if(goingUp){                              // 대각선 위 = 3/4 뒷모습 걷기 (왼쪽 위/오른쪽 위 구분)
-      row=1; mirror=upMirror; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
+      row=1; mirror=upMirror; col=walkFrame%4;
     } else if(goingDown){                     // 아래 = 정면 걷기, 비스듬하면 정면 3/4 걷기
       row = frontMode?4:5; mirror = frontMode?false:downMirror;
-      step(Math.max(80,Math.min(124,122-speed*0.055))); col=walkFrame%4;
+      col=walkFrame%4;
     } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
       const run = S.run && speed>205;
       row = run?2:0; mirror = sideDir==='L';
-      step(run?92:Math.max(78,Math.min(126,122-speed*0.055)));
       col=walkFrame%4;
     }
   } else if(picked){
@@ -734,7 +752,13 @@ function chooseFrame(now,dt,walking,speed,p){
     row=3; col=0;
   }
   if(col!==lastFrameCol && !turn && row===0 && (col===1||col===3)) dust(px,py,1);
-  lastFrameCol=col;
+  /* v8: 좌우 반전이 아닌 컷 전환은 크로스페이드로 이어 붙인다 (걷기 34~72ms, 서기/걷기 전환 110ms) */
+  if(!turn && lastRow>=0 && lastMirror===mirror && (col!==lastFrameCol || row!==lastRow)){
+    const sameRow = row===lastRow;
+    const dur = sameRow ? clamp(520/Math.max(1,gaitHz),34,72) : 110;
+    startFade(lastRow,lastFrameCol,lastMirror,dur);
+  }
+  lastFrameCol=col; lastRow=row; lastMirror=mirror;
   anim={row,col,mirror};
 }
 function placeAcc(){
@@ -937,8 +961,11 @@ function callPet(x,y){
 function startTurn(to){
   if(turn||NOW()<faceCooldown) return;
   if(to===dir) return;
-  turn={t0:NOW(), dur:turnDur, from:dir, to};
-  faceCooldown=NOW()+200;
+  /* v8: 레퍼런스 GIF처럼 걷는 중에는 몸을 천천히(약 0.16~0.19초) 돌린다. */
+  const spNow=Math.hypot(vx,vy);
+  const durNow=Math.max(turnDur, spNow>180?190 : spNow>60?160 : turnDur);
+  turn={t0:NOW(), dur:durNow, from:dir, to};
+  faceCooldown=NOW()+220;
   sndTurn();
   if(Math.random()<.4) dust(px,py,2);
 }
@@ -951,6 +978,61 @@ function scanDir(){
   if(vy>0 && (downMode || ay>ax*0.85)) return;  // 아래·아래 대각선은 정면 컷(4행)이라 돌 필요 없음
   const nd = vx<0?'L':'R';
   if(nd!==dir) startTurn(nd);
+}
+/* ---------- v8: 자유 산책 — 레퍼런스 GIF의 이동을 그대로 옮긴 규칙 ----------
+   · 순항 2.05 몸높이/초(=286 world px/s), 0.5초 가속 · 도착 0.4초 감속
+   · 몸높이/초 기준이라 위(멀리)로 갈수록 실제 속도는 depth 만큼 줄어든다
+   · 직선이 아니라 최대 3.1 rad/s로 호를 그리며 방향을 바꾼다
+   · 러그(560,1040) 둘레 반경 250×92를 한 바퀴씩 돌고, 22%는 조금 멀리 간다
+   · 도착하면 0.42~1.37초(가끔 1.6~3.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
+const ROAM_SPEED=286, ROAM_TURN=3.1;
+const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=250, ROAM_RY=92;
+let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
+let roamHold=0;
+function gaitHzFor(sp){ return clamp(2.55*Math.sqrt(Math.max(sp,40)/280), 1.15, 3.0); }
+/* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
+function roamActive(){
+  const p=P();
+  return !!(p && !p.sleeping && !picked && !busy && !aim && !feather && !mv && !turn
+    && p.energy>16 && NOW()>roamHold && NOW()>=cuteUntil && !sheetOpen() && !gameOpen() && !document.hidden);
+}
+function roamRest(){
+  roam.state='rest';
+  roam.t = Math.random()<.25 ? 1.6+Math.random()*1.8 : 0.42+Math.random()*0.95;
+}
+function roamNext(){
+  const wide = Math.random()<.22;
+  const rx = wide?ROAM_RX*1.2:ROAM_RX, ry = wide?ROAM_RY*1.4:ROAM_RY;
+  roam.ang += (Math.random()<.22?-1:1)*(0.7+Math.random()*1.5);
+  const rr = 0.45+Math.random()*0.55;
+  roam.x = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
+  roam.y = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
+  roam.state='walk';
+}
+function roamPause(ms){ roam.state='rest'; roam.t=1.1; roamHold=Math.max(roamHold,NOW()+(ms||1400)); }
+function roamMove(dt){
+  if(roam.state!=='walk'){                 // 쉬는 동안은 GIF처럼 부드럽게 미끄러져 멈춘다
+    const k=1-Math.exp(-dt*9); vx*=1-k; vy*=1-k;
+    if(Math.hypot(vx,vy)>4 && !picked){ px+=vx*dt; py+=vy*dt; }
+    roam.t-=dt;
+    if(roam.t<=0 && Math.hypot(vx,vy)<30) roamNext();
+    return;
+  }
+  const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
+  if(d<10 && Math.hypot(vx,vy)<95){ roamRest(); return; }
+  const base=ROAM_SPEED*depth();
+  const want=Math.min(base, 55+d*2.4);     // 도착 전 감속
+  const sp=Math.hypot(vx,vy);
+  let h=Math.atan2(dy,dx);
+  if(sp>24){                               // 곡선 주행
+    const cur=Math.atan2(vy,vx);
+    const da=((h-cur+Math.PI*3)%(Math.PI*2))-Math.PI;
+    const mx=ROAM_TURN*dt;
+    h=cur+clamp(da,-mx,mx);
+  }
+  const k=1-Math.exp(-dt*5.2);             // 약 0.5초 가속
+  vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
+  px+=vx*dt; py+=vy*dt;
 }
 function updateMotion(now,dt){
   const p=P(); if(!p) return;
@@ -971,6 +1053,9 @@ function updateMotion(now,dt){
       if(Math.hypot(vx,vy)*dt>=d && d<6){ px=tgt.x;py=tgt.y;vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
       else { px+=vx*dt; py+=vy*dt; }
     }
+  } else if(roamActive()){
+    roamMove(dt);
+    if(roam.state!=='walk' && Math.hypot(vx,vy)<4){ vx=0; vy=0; }
   } else {
     const k=1-Math.exp(-dt*10); vx*=1-k; vy*=1-k;
     if(Math.hypot(vx,vy)<4){ vx=0; vy=0; }
@@ -991,20 +1076,24 @@ function updateMotion(now,dt){
   }
 
   // ---- pose / walk cycle / bounce ----
-  let bob=0, tilt=0, sqx=1, sqy=1, lift=0;
+  let bob=0, tilt=0, sqx=1, sqy=1, lift=0, sway=0;
   if(walking!==isWalking){
     if(walking) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(1.06,.92)'},{transform:'scale(1,1)'}],{duration:260,easing:'ease-out'});
     else if(!picked) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(.97,1.04)'},{transform:'scale(1.04,.96)'},{transform:'scale(1,1)'}],{duration:300,easing:'ease-out'});
   }
   isWalking=walking;
   if(walking){
-    walkPhase += speed*dt/96;
+    /* v8: 보행 주기는 속도에 √로 붙는다 (GIF 2.56Hz @ 순항). 바운스 2.2%·좌우 스웨이 1.8% */
+    gaitHz = gaitHzFor(speed);
+    walkPhase += gaitHz*dt;
     const cyc = walkPhase*Math.PI*2;
-    bob = Math.abs(Math.sin(cyc*2))*0.045;
-    tilt = Math.sin(cyc)*2.2 + Math.max(-3,Math.min(3,vx/90));
+    bob = Math.abs(Math.sin(cyc*2))*0.022;
+    sway = Math.sin(cyc)*0.018;
+    tilt = Math.sin(cyc)*2.0 + Math.max(-3,Math.min(3,vx/90));
     sqx = 1 + bob*.5; sqy = 1 - bob*.7;
-    walkSec += dt;
-    if(walkSec>=1){ const s1=Math.floor(walkSec); walkSec-=s1; bumpDaily('walk', s1); }
+    walkFrame = Math.floor(walkPhase*4)%4;
+    lastStepAt = NOW();
+    if(!(roam.state==='walk' && !mv)){ walkSec += dt; if(walkSec>=1){ const s1=Math.floor(walkSec); walkSec-=s1; bumpDaily('walk', s1); } }   // v8: 자유 산책은 '산책 미션'에 산입하지 않는다(사용자와 함께 걸은 시간만)
   } else if(picked){
     tilt = clamp(vx/40,-12,12); sqy=1.03; sqx=.97;
   } else if(p.sleeping){
@@ -1019,7 +1108,7 @@ function updateMotion(now,dt){
   if(turnP>0) { const pk=Math.sin(turnP*Math.PI); lift=-7*pk; sqx=1+pk*.07; sqy=1-pk*.10; }
   // bob applied as translate in px relative to pet height
   const bh = parseFloat(wrap.style.height)||120;
-  motionEl.style.transform = `translateY(${(lift - bob*bh).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${sqx.toFixed(3)},${sqy.toFixed(3)})`;
+  motionEl.style.transform = `translate(${(sway*bh).toFixed(1)}px,${(lift - bob*bh).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${sqx.toFixed(3)},${sqy.toFixed(3)})`;
 
   // shadow
   const shW = (0.72 + Math.min(.25,speed/900) - bob*2.2);
@@ -1080,6 +1169,8 @@ room.addEventListener('pointercancel', onUp);
 function onDown(e){
   audio();
   if(!P()||sheetOpen()||gameOpen()) return;
+  /* v8: 만지면 산책을 잠깐 멈추고 사용자를 본다 */
+  roamHold=NOW()+1500; if(roam.state==='walk'){ roam.state='rest'; roam.t=1.0; }
   const pr=petRectScreen();
   const inside=e.clientX>=pr.l&&e.clientX<=pr.r&&e.clientY>=pr.t&&e.clientY<=pr.b;
   if(feather){ moveFeather(e.clientX,e.clientY); e.preventDefault(); return; }
@@ -1413,7 +1504,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false; downSide='R'; downAnim=null; downFlipCd=0; downMode=false; snapCam(); drawPet(true); }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false; downSide='R'; downAnim=null; downFlipCd=0; downMode=false; fadeFrom=null; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 function openMissions(){
   ensureDaily();
@@ -1821,7 +1912,7 @@ window.MP = {
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
   setFace(f){ startTurn(f>0?'R':'L'); },
-  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},upSide,upMode,downSide,downMode,flip:!!(upSideAnim||downAnim),upMirror:anim.mirror,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
+  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},upSide,upMode,downSide,downMode,flip:!!(upSideAnim||downAnim),upMirror:anim.mirror,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),fade:fadeDur?Math.round((NOW()-fadeT0)):null,roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)}}; },
   /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
   probe(ms=1200,step=70){
     const out=[]; const t0=NOW();
@@ -1837,7 +1928,10 @@ window.MP = {
   animState:()=>anim,
   cellSize:()=>({w:parseFloat(wrap.style.width)||0,h:parseFloat(wrap.style.height)||0}),
   adoptAll:()=>{ PET_IDS.forEach(id=>{ if(!S.pets[id]) S.pets[id]=newPet(id); }); save(); },
-  setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();}
+  setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();},
+  roamState:()=>roam, roamOn:(on)=>{ roamHold=on?0:NOW()+1e9; if(on){ roam.state='rest'; roam.t=0.2; } },
+  roamTo:(x,y)=>{ roam.x=clampX(x); roam.y=clampY(y); roam.state='walk'; },
+  roamHold:(ms)=>{ roamHold=NOW()+(ms||1500); if(roam.state==='walk'){roam.state='rest';roam.t=1;} }
 };
 window.addEventListener('error', e=>{ diag.push(String(e.message)); });
 </script>
