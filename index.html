@@ -549,11 +549,10 @@ const WW=2000, WH=1300, HZ=440, YMIN=620, YMAX=1200, XMIN=90, XMAX=1950;
 const K = 0.52;
 const room=$('#room'), world=$('#world'), wrap=$('#petwrap'), motionEl=$('#motion'), shadowEl=$('#petshadow'), bub=$('#bubble'), fx=$('#fx'), items=$('#items'), accEl=$('#acc');
 let Z=1, vw=390, vh=844, camX=0, camGoalX=0, panUntil=0;
-let px=560, py=1010, vx=0, vy=0, face=1, pose='happy', curArt='';
-let dir='R';   // 바라보는 방향 L/R/U/D — 4x4 시트의 행 선택에 쓴다
+let px=560, py=1010, vx=0, vy=0, pose='happy', curArt='';
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
 let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0, gaitHz=1.6, lastStepAt=0;
-let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=110;
+let lastT=NOW(), camT=0;
 const toWorld=(cx,cy)=>{ const r=room.getBoundingClientRect(); return [(cx-r.left)/Z+camX, (cy-r.top)/Z]; };
 const toScreen=(wx,wy)=>{ const r=room.getBoundingClientRect(); return [(wx-camX)*Z, wy*Z]; };
 const depth = ()=>0.84 + 0.34*clamp((py-HZ)/(YMAX-HZ),0,1);   // v8: GIF처럼 위로 갈수록 조금 더 작아진다
@@ -585,23 +584,48 @@ const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
 let anim={row:3,col:0,mirror:false};
-let lastFrameCol=-1, lastRow=-1, lastMirror=false, sideDir='R', cuteUntil=0, cuteStart=0;
-/* v8: GIF처럼 프레임 사이를 부드럽게 잇는다 — 같은 방향·같은 행에서 컷이 바뀔 때 34~72ms 크로스페이드 */
-let fadeFrom=null, fadeT0=0, fadeDur=0;
-function startFade(row,col,mirror,dur){ fadeFrom={row,col,mirror}; fadeT0=NOW(); fadeDur=dur; }
+let lastFrameCol=-1, lastRow=-1, lastMirror=false, cuteUntil=0, cuteStart=0;
+/* v8~: GIF처럼 프레임 사이를 부드럽게 잇는다 — 컷이 바뀔 때 크로스페이드 */
+let fadeFrom=null, fadeT0=0, fadeDur=0, fadeShift=0;
+function startFade(row,col,mirror,dur,shift){ fadeFrom={row,col,mirror}; fadeT0=NOW(); fadeDur=dur; fadeShift=shift||0; }
 function fadeAlpha(){
   if(!fadeFrom||fadeDur<=0) return 1;
   const t=(NOW()-fadeT0)/fadeDur;
   if(t>=1){ fadeFrom=null; return 1; }
   return clamp(t,0,1);
 }
-/* v7: 대각선 위 이동도 좌우를 나눈다.
-   row 1 = '오른쪽 위 3/4 뒷모습' → 왼쪽 위로 갈 때는 같은 컷을 좌우 반전해서 쓴다.
-   반전 순간에 몸이 홱 뒤집혀 보이지 않도록 가로로 살짝 접었다 펴는 전환을 넣는다. */
-let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
-let downSide='R', downAnim=null, downFlipCd=0, downMode=false;
-const UP_IN=0.55, UP_OUT=0.4, UP_SIDE_VX=26;   // 뒷모습을 쓸 세로 비율(들어갈 때/나올 때), 좌우 판정 속도
-const DOWN_IN=0.5, DOWN_OUT=0.4, FRONT_STEEP=1.7; // 아래 이동: 정면 3/4 ↔ 정면 구분
+/* ---------- v9: 연속 각도 회전 ----------
+   몸이 향한 각도를 연속값(visAngle)으로 들고, 각속도 상한을 두고 실제 이동 방향을 따라가게 한다.
+   45°마다 있는 8칸 링을 '한 칸씩' 밟으며 넘어가고, 칸이 바뀔 때 두 자세를 100ms 겹쳐 그린다.
+   카드가 뒤집히는 가로 접힘(scaleX 1→0.2→1)과 좌우 즉시 반전은 쓰지 않는다. */
+const RING=[
+  {row:0,mirror:false},   //   0°  →   옆모습 걷기
+  {row:5,mirror:false},   //  45°  ↘   정면 3/4 걷기
+  {row:4,mirror:false},   //  90°  ↓   정면 걷기
+  {row:5,mirror:true},    // 135°  ↙   정면 3/4 걷기(반전)
+  {row:0,mirror:true},    // 180°  ←   옆모습 걷기(반전)
+  {row:1,mirror:true},    // 225°  ↖   3/4 뒷모습(반전)
+  {row:1,mirror:false},   // 270°  ↑   뒷모습
+  {row:1,mirror:false}    // 315°  ↗   3/4 뒷모습
+];
+const ANG_SLOW=4.2, ANG_TURN=7.2;      // 걷는 중 4.2rad/s, 거의 서 있을 때 7.2rad/s(제자리에서 방향 맞추기)
+const STEER_RATE=3.4;                   // 이동 조향 각속도 상한 — 급반전 없이 호를 그린다
+let visAngle=Math.PI/2, ringIdx=2, ringSpin=1;
+const angDiff=(a,b)=>((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;
+const slotOf=a=>((Math.round((((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8)+8)%8;
+function angRateFor(sp){ return sp<110 ? ANG_TURN-3.0*clamp((sp-40)/70,0,1) : ANG_SLOW; }
+function updateAngle(now,dt,walking){
+  const sp=Math.hypot(vx,vy);
+  if(walking && sp>16){
+    const d=angDiff(visAngle, Math.atan2(vy,vx));
+    const step=angRateFor(sp)*dt;
+    const dStep=Math.abs(d)<=step?d:Math.sign(d)*step;
+    if(dStep) ringSpin=Math.sign(dStep);
+    visAngle+=dStep;
+  }
+  ringIdx=slotOf(visAngle);   // 프레임당 최대 20°라 항상 한 칸씩만 넘어간다
+}
+function resetAngle(a){ visAngle=a; ringIdx=slotOf(a); ringSpin=1; fadeFrom=null; fadeShift=0; }
 /* 애교 컷: 4x4 시트의 마지막 줄(row 3) col 1~3 = 손흔들기·눈웃음·박수.
    이 컷들은 '만져줄 때'만 나온다. 걷기·가만히 있기에서는 절대 쓰지 않는다. */
 const CUTE_CYCLE=[1,2,1,3];
@@ -626,41 +650,46 @@ function loadSheet(id){
 }
 function sheetReady(id){ const im=sheetImg[id]; return !!(im && im.complete && im.naturalWidth); }
 
-/* 시트의 한 칸을 캔버스에 그린다. 시트는 이미 디코딩된 한 장이라 프레임이 바뀌어도 번쩍이지 않는다. */
-function paintCell(id,row,col,mirror,sc,sx,fadeA,fadeFromCell){
+/* 시트 한 칸을 그릴 때 쓰는 픽셀 크기. 깊이(depth) 때문에 매 프레임 1px씩 바뀌면 캔버스를 계속 새로 잡아
+   화면이 한 프레임씩 비어 보이므로 6px 단위로 맞춘다. */
+function cellPx(S,sc){
+  const q=v=>Math.max(24,Math.round(v/6)*6);
+  return [q(S.cw*sc), q(S.ch*sc)];
+}
+/* 시트의 한 칸을 캔버스에 그린다. 시트는 이미 디코딩된 한 장이라 프레임이 바뀌어도 번쩍이지 않는다.
+   v9: 회전 크로스페이드에서는 이전 칸과 지금 칸을 '각자' 좌우 반전해서 겹쳐 그리고(반전이 섞여도 된다),
+       회전 방향으로 몸 폭의 2.5%씩 어긋나게 놓아 몸이 돌아가는 느낌을 더한다. */
+function paintCell(id,row,col,mirror,sc,fadeA,fadeFromCell,shift){
   const S=SPR[id]; if(!S) return false;
   if(!sheetReady(id)) return false;
   const im=sheetImg[id];
-  const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
+  const [W,H]=cellPx(S,sc);
   wrap.style.width=W+'px'; wrap.style.height=H+'px'; cellW=W; cellH=H; lastSc=sc;
   const d=Math.min(3, window.devicePixelRatio||1);
   const bw=Math.round(W*d), bh=Math.round(H*d);
   if(cvEl.width!==bw||cvEl.height!==bh){ cvEl.width=bw; cvEl.height=bh; }
-  sx=sx>0?sx:1;
   cvx.setTransform(1,0,0,1,0,0);
   cvx.clearRect(0,0,bw,bh);
   cvx.scale(d,d);
   cvx.imageSmoothingEnabled=true;
   if(cvx.imageSmoothingQuality) cvx.imageSmoothingQuality='high';
-  // 가로 접기(sx)와 좌우 반전을 몸통 중심으로 함께 적용 — 발이 제자리에 있게
-  cvx.translate(W/2,0); cvx.scale(sx*(mirror?-1:1),1); cvx.translate(-W/2,0);
-  if(fadeFromCell && fadeA!=null && fadeA<1 && fadeFromCell.mirror===mirror){
-    // v8:이전 컷을 먼저 불투명하게 그리고 지금 컷을 alpha로 올린다 = 정확한 크로스페이드
-    cvx.drawImage(im, fadeFromCell.col*S.cw, fadeFromCell.row*S.ch, S.cw, S.ch, 0, 0, W, H);
-    cvx.globalAlpha=clamp(fadeA,0,1);
-    cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
-    cvx.globalAlpha=1;
+  const dx=(shift||0)*W;
+  // 좌우 반전은 몸통 중심으로 — 발이 제자리에 있게
+  const cell=(r,c,m,a,ox)=>{
+    cvx.save();
+    cvx.globalAlpha=clamp(a,0,1);
+    cvx.translate(W/2+ox,0); cvx.scale(m?-1:1,1); cvx.translate(-W/2,0);
+    cvx.drawImage(im, c*S.cw, r*S.ch, S.cw, S.ch, 0, 0, W, H);
+    cvx.restore();
+  };
+  if(fadeFromCell && fadeA!=null && fadeA<1){
+    // 이전 자세를 불투명하게 깔고 지금 자세를 alpha로 올린다 = 정확한 크로스페이드
+    cell(fadeFromCell.row, fadeFromCell.col, fadeFromCell.mirror, 1, -dx);
+    cell(row, col, mirror, fadeA, dx);
   } else {
-    cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
+    cell(row, col, mirror, 1, 0);
   }
   return true;
-}
-/* 왼쪽 위 ↔ 오른쪽 위(또는 아래 3/4에서 좌우)로 갈아탈 때 몸이 도는 느낌: 가로를 1 → 0.2 → 1 로 접었다 편다. */
-function flipSquash(){
-  const f = upSideAnim || downAnim;
-  if(!f) return 1;
-  const p=clamp((NOW()-f.t0)/f.dur,0,1);
-  return Math.max(.2, Math.abs(Math.cos(Math.PI*p)));
 }
 function drawPet(force){
   const p=P(); if(!p) return;
@@ -668,15 +697,14 @@ function drawPet(force){
   pose = poseNow();
   loadSheet(p.id);
   const sc=(PET_BASE_H/S.bh)*depth();
-  const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
+  const [W,H]=cellPx(S,sc);
   wrap.style.width=W+'px'; wrap.style.height=H+'px';
   const a=anim||{row:3,col:0,mirror:false};
-  const sq=flipSquash();
   const fa=fadeAlpha();
   const faQ=Math.round(fa*20);
-  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H+'|'+Math.round(sq*24)+'|'+faQ+(fadeFrom?'|'+fadeFrom.row+':'+fadeFrom.col:'');
+  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H+'|'+faQ+(fadeFrom?'|'+fadeFrom.row+':'+fadeFrom.col+':'+(fadeFrom.mirror?1:0)+':'+Math.round((fadeShift||0)*100):'');
   if(!force && key===drawnKey) return;
-  if(!paintCell(p.id,a.row,a.col,a.mirror,sc,sq,fa,fadeFrom)) return;   // 디코딩 전이면 이전 화면 그대로
+  if(!paintCell(p.id,a.row,a.col,a.mirror,sc,fa,fadeFrom,fadeShift)) return;   // 디코딩 전이면 이전 화면 그대로
   drawnKey=key;
   placeAcc();
 }
@@ -690,60 +718,22 @@ function poseNow(){
   return 'happy';
 }
 function setPose(p){ if(pose!==p){ pose=p; drawPet(); } }
-/* 방향·상태에 따라 16컷 중 어느 칸을 그릴지 고른다.
-   ① 걷기/달리기 = 걷기 줄(row 0·1·2)만 ② 가만히 = 정면 앉기(row 3 col 0)만
+/* 방향·상태에 따라 24컷 중 어느 칸을 그릴지 고른다.
+   ① 걷기/달리기 = 8방향 각도 링의 걷기 컷만 ② 가만히 = 정면 앉기(row 3 col 0)만
    ③ 애교(row 3 col 1~3) = 만져줄 때(strokePet·tapPet·간식·보상)만 */
 function chooseFrame(now,dt,walking,speed,p){
   const S=SPR[p.id]||{run:1};
   let row=3, col=0, mirror=false;
-  /* v8: 컷은 updateMotion의 보행 위상(walkPhase, gaitHz)에서 나온다 — 몸의 바운스와 발걸음 박자가 같은 위상을 공유한다 */
-  // 대각선 위: 세로 성분이 충분하면 3/4 뒷모습(row 1). 위로 갈 때도 좌우를 나눈다.
-  const ax=Math.abs(vx), ay=Math.abs(vy);
-  if(vy < -18){ if(!upMode && ay>ax*UP_IN) upMode=true; else if(upMode && ay<ax*UP_OUT) upMode=false; }
-  else upMode=false;
-  const goingUp = upMode;
-  // 왼쪽 위 ↔ 오른쪽 위: 살짝 흘들려도 깜박이지 않게 임계값·전환 쿨다운을 둔다
-  if(walking && !picked && goingUp){
-    const nd = vx < -UP_SIDE_VX ? 'L' : vx > UP_SIDE_VX ? 'R' : upSide;
-    if(nd!==upSide && !upSideAnim && NOW()>upFlipCd) upSideAnim={t0:NOW(),dur:150,from:upSide,to:nd};
-  }
-  if(upSideAnim){
-    const p=clamp((NOW()-upSideAnim.t0)/upSideAnim.dur,0,1);
-    if(p>=1){ upSide=upSideAnim.to; upSideAnim=null; upFlipCd=NOW()+240; }
-  }
-  const upMirror = (upSideAnim && clamp((NOW()-upSideAnim.t0)/upSideAnim.dur,0,1)>=0.5)
-    ? (upSideAnim.to==='L') : (upSide==='L');
-  // 아래로 갈 때: 정면 걷기(row 4), 비스듬하면 정면 3/4 걷기(row 5, 좌우 반전으로 좌/우 구분)
-  if(vy > 18){ if(!downMode && ay>ax*DOWN_IN) downMode=true; else if(downMode && ay<ax*DOWN_OUT) downMode=false; }
-  else downMode=false;
-  const goingDown = downMode;
-  const frontMode = goingDown && ay > ax*FRONT_STEEP;
-  if(walking && !picked && goingDown && !frontMode){
-    const nd = vx < -UP_SIDE_VX ? 'L' : vx > UP_SIDE_VX ? 'R' : downSide;
-    if(nd!==downSide && !downAnim && NOW()>downFlipCd) downAnim={t0:NOW(),dur:150,from:downSide,to:nd};
-  }
-  if(downAnim){
-    const p=clamp((NOW()-downAnim.t0)/downAnim.dur,0,1);
-    if(p>=1){ downSide=downAnim.to; downAnim=null; downFlipCd=NOW()+240; }
-  }
-  const downMirror = (downAnim && clamp((NOW()-downAnim.t0)/downAnim.dur,0,1)>=0.5)
-    ? (downAnim.to==='L') : (downSide==='L');
-  if(turn){                                   // 몸 돌기: 정면 컷(row 3 col 0)만 110ms 경유
-    row=3; col=0; animClock=0;
-  } else if(p.sleeping){
-    row=3; col=2;                             // 눈 감은 컷으로 쿨쿨
+  /* v9: 컷은 updateMotion의 보행 위상(walkPhase, gaitHz)에서 나온다 — 몸의 바운스와 발걸음 박자가 같은 위상을 공유한다 */
+  if(p.sleeping){
+    row=3; col=2;                             // 눈 감고 자는 중
   } else if(walking && !picked){
-    /* 걷는 동안에는 애교 컷(row 3 col 1~3)을 절대 쓰지 않는다 */
-    if(goingUp){                              // 대각선 위 = 3/4 뒷모습 걷기 (왼쪽 위/오른쪽 위 구분)
-      row=1; mirror=upMirror; col=walkFrame%4;
-    } else if(goingDown){                     // 아래 = 정면 걷기, 비스듬하면 정면 3/4 걷기
-      row = frontMode?4:5; mirror = frontMode?false:downMirror;
-      col=walkFrame%4;
-    } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
-      const run = S.run && !(roam.state==='walk' && !mv) && speed>205;   // 자유 산책은 달리기 컷을 쓰지 않는다
-      row = run?2:0; mirror = sideDir==='L';
-      col=walkFrame%4;
-    }
+    /* 걷는 동안에는 애교 컷(row 3 col 1~3)을 절대 쓰지 않는다.
+       방향은 8칸 각도 링이 정한다 — 몸이 각도대로 한 칸씩 돌아간다. */
+    const slot=RING[ringIdx]||RING[0];
+    row=slot.row; mirror=slot.mirror;
+    if(row===0 && S.run && !(roam.state==='walk' && !mv) && speed>205) row=2;   // 달리기 컷은 옆모습만, 자유 산책은 제외
+    col=walkFrame%4;
   } else if(picked){
     row=3; col=1;                             // 들려서 발버둥(만져주는 중)
   } else if(now<cuteUntil){                   // 만져줄 때만: 손흔들기·눈웃음·박수 반복
@@ -751,11 +741,14 @@ function chooseFrame(now,dt,walking,speed,p){
   } else {                                    // 가만히 = 기본 정면 앉기 컷(졸림·시무룩 포함)
     row=3; col=0;
   }
-  if(col!==lastFrameCol && !turn && row===0 && (col===1||col===3)) dust(px,py,1);
-  /* v8: 걷기 줄에서 같은 행·같은 방향으로 컷만 바뀔 때만 크로스페이드(걷기 부드럽게).
-     행이 바뀌거나 애교·대기 컷이면 두 자세가 겹쳐 보이므로 바로 바꾼다. */
-  if(!turn && walking && row!==3 && lastRow===row && lastMirror===mirror && col!==lastFrameCol){
-    startFade(lastRow,lastFrameCol,lastMirror,clamp(1000/(Math.max(1,gaitHz)*4)*0.45,26,60));
+  if(col!==lastFrameCol && row===0 && (col===1||col===3)) dust(px,py,1);
+  /* v9 회전: 링 칸이 넘어가면 이전 자세 → 새 자세를 88~104ms 겹쳐 그린다(휙 뒤집힘 없음). */
+  const stepFade=clamp(88+speed*0.06,88,104);
+  if(walking && !picked && row!==3 && lastRow>=0 && (row!==lastRow || mirror!==lastMirror)){
+    startFade(lastRow,lastFrameCol,lastMirror,stepFade,ringSpin*0.025);
+  } else if(walking && !picked && row!==3 && lastRow===row && lastMirror===mirror && col!==lastFrameCol){
+    /* 보행 컷 전환은 26~60ms 크로스페이드 — GIF 33fps처럼 이어 붙인다 */
+    startFade(lastRow,lastFrameCol,lastMirror,clamp(1000/(Math.max(1,gaitHz)*4)*0.45,26,60),0);
   }
   lastFrameCol=col; lastRow=row; lastMirror=mirror;
   anim={row,col,mirror};
@@ -801,7 +794,7 @@ function talkPool(){
   return pool;
 }
 function autoTalk(){
-  if(!P()||busy||picked||mv||document.hidden||sheetOpen()||gameOpen()||turn) return;
+  if(!P()||busy||picked||mv||document.hidden||sheetOpen()||gameOpen()) return;
   say(rnd(talkPool()));
 }
 
@@ -957,37 +950,17 @@ function callPet(x,y){
   const ring=document.createElement('div'); ring.className='ring'; ring.style.left=sx+'px'; ring.style.top=sy+'px'; ring.dataset.temp='ring';
   fx.appendChild(ring); setTimeout(()=>ring.remove(),1200);
 }
-function startTurn(to){
-  if(turn||NOW()<faceCooldown) return;
-  if(to===dir) return;
-  /* v8: 레퍼런스 GIF처럼 걷는 중에는 몸을 천천히(약 0.16~0.19초) 돌린다. */
-  const spNow=Math.hypot(vx,vy);
-  const durNow=Math.max(turnDur, spNow>180?190 : spNow>60?160 : turnDur);
-  turn={t0:NOW(), dur:durNow, from:dir, to};
-  faceCooldown=NOW()+220;
-  sndTurn();
-  if(Math.random()<.4) dust(px,py,2);
-}
-/* 좌우로 걸을 때만 정면 컷을 거쳐 몸을 돌린다. 위·아래 이동은 행(row)만 바꾸므로
-   dir 은 'L'/'R' 두 값만 갖는다. */
-function scanDir(){
-  const ax=Math.abs(vx), ay=Math.abs(vy);
-  if(ax<18) return;                    // 세로 이동만 하면 좌우 방향은 그대로
-  if(vy<0 && (upMode || ay>ax*0.85)) return;   // 대각선 위는 정면 경유 없이 바로 3/4 뒷모습(row 1, 좌우 반전)
-  if(vy>0 && (downMode || ay>ax*0.85)) return;  // 아래·아래 대각선은 정면 컷(4행)이라 돌 필요 없음
-  const nd = vx<0?'L':'R';
-  if(nd!==dir) startTurn(nd);
-}
-/* ---------- v8: 자유 산책 — 레퍼런스 GIF의 이동을 그대로 옮긴 규칙 ----------
+/* v9: 방향 전환은 각도 링(updateAngle)이 맡는다 — 예전의 정면 컷 경유 턴(startTurn/scanDir)은 없앴다. */
+/* ---------- v9: 자유 산책 — 레퍼런스 GIF의 이동을 그대로 옮긴 규칙 ----------
    · 순항 2.2 몸높이/초(ROAM_SPEED 312 world px/s), 0.5초 가속 · 도착 0.35초 감속
    · 몸높이/초 기준이라 위(멀리)로 갈수록 실제 속도는 depth 만큼 줄어든다
-   · 직선이 아니라 최대 3.1 rad/s로 호를 그리며 방향을 바꾼다
+   · 직선이 아니라 최대 2.9 rad/s로 호를 그리며 방향을 바꾸고, 도는 방향은 82% 그대로 이어진다
    · 러그(560,1040) 둘레 반경 300×108을 한 바퀴씩 돌고, 22%는 조금 멀리 간다
    · 도착하면 0.22~0.6초(가끔 0.8~1.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
-const ROAM_SPEED=312, ROAM_TURN=3.1;
+const ROAM_SPEED=312, ROAM_TURN=2.9;
 const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=300, ROAM_RY=108;
 let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
-let roamHold=0;
+let roamHold=0, roamSpin=Math.random()<.5?1:-1;
 function gaitHzFor(sp){
   /* 보행 주기는 '몸높이당 속도'에 √로 붙는다 — GIF 순항 2.15몸높이/초에서 2.55Hz */
   const bh=140*depth();
@@ -996,7 +969,7 @@ function gaitHzFor(sp){
 /* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
 function roamActive(){
   const p=P();
-  return !!(p && !p.sleeping && !picked && !busy && !aim && !feather && !mv && !turn
+  return !!(p && !p.sleeping && !picked && !busy && !aim && !feather && !mv
     && p.energy>16 && NOW()>roamHold && NOW()>=cuteUntil && !sheetOpen() && !gameOpen() && !document.hidden);
 }
 function roamRest(){
@@ -1006,8 +979,10 @@ function roamRest(){
 function roamNext(){
   const wide = Math.random()<.22;
   const rx = wide?ROAM_RX*1.2:ROAM_RX, ry = wide?ROAM_RY*1.4:ROAM_RY;
-  /* GIF처럼 러그를 크게 가로지른다 — 한 번에 1.0~2.1rad(코드 200~450px) 돌아간 지점 */
-  roam.ang += (Math.random()<.2?-1:1)*(1.1+Math.random()*1.2);
+  /* GIF처럼 러그를 크게 가로지른다 — 한 번에 0.85~1.75rad(코드 200~450px) 돌아간 지점.
+     도는 방향(roamSpin)은 82% 그대로 이어서 짧은 구간에서 좌우로 잦게 꺾이지 않는다. */
+  if(Math.random()<.18) roamSpin*=-1;
+  roam.ang += roamSpin*(0.85+Math.random()*0.9);
   const rr = 0.62+Math.random()*0.38;
   roam.x = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
   roam.y = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
@@ -1054,8 +1029,16 @@ function updateMotion(now,dt){
     const dx=tgt.x-px, dy=tgt.y-py, d=Math.hypot(dx,dy)||1;
     if(d<3 && Math.hypot(vx,vy)<40){ px=tgt.x; py=tgt.y; vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
     else{
-      const want=Math.min(tgt.speed, d*3.2+26), ux=dx/d, uy=dy/d, k=1-Math.exp(-dt*8);
-      vx+=(ux*want-vx)*k; vy+=(uy*want-vy)*k;
+      const want=Math.min(tgt.speed, d*3.2+26);
+      /* v9: 걷는 중에는 조향 각속도를 제한한다 — 짧은 구간에서 방향이 홱 뒤집히지 않고 호를 그린다 */
+      let h=Math.atan2(dy,dx);
+      const spNow=Math.hypot(vx,vy);
+      if(spNow>40){
+        const cur=Math.atan2(vy,vx), mx=STEER_RATE*dt;
+        h=cur+clamp(angDiff(cur,h),-mx,mx);
+      }
+      const k=1-Math.exp(-dt*8);
+      vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
       if(Math.hypot(vx,vy)*dt>=d && d<6){ px=tgt.x;py=tgt.y;vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
       else { px+=vx*dt; py+=vy*dt; }
     }
@@ -1069,17 +1052,10 @@ function updateMotion(now,dt){
   }
   px=clampX(px); py=clampY(py);
   speed=Math.hypot(vx,vy);
-  if(Math.abs(vx)>14) sideDir = vx<0?'L':'R';   // 측면 걷기 미러는 실제 가로 속도로 정한다
   walking=!picked && !p.sleeping && speed>14;
 
-  // ---- 방향 전환 ----
-  // 카드가 뒤집히는 rotateY 는 삭제. 정면 컷(row 3)을 130ms 거쳐 몸을 돌린다.
-  if(walking && !turn) scanDir();
-  let turnP=0;
-  if(turn){
-    turnP=clamp((now-turn.t0)/turn.dur,0,1);
-    if(turnP>=1){ dir=turn.to; face=(dir==='R'?1:-1); turn=null; turnP=0; }
-  }
+  // ---- 방향 전환 (v9): 연속 각도 회전 ----
+  updateAngle(now,dt,walking);
 
   // ---- pose / walk cycle / bounce ----
   let bob=0, tilt=0, sqx=1, sqy=1, lift=0, sway=0;
@@ -1111,7 +1087,6 @@ function updateMotion(now,dt){
     sqy = 1 + br*0.012; sqx = 1 - br*0.008;
     if(pose!=='lie') tilt = Math.sin(now/2300)*.8;
   }
-  if(turnP>0) { const pk=Math.sin(turnP*Math.PI); lift=-7*pk; sqx=1+pk*.07; sqy=1-pk*.10; }
   // bob applied as translate in px relative to pet height
   const bh = parseFloat(wrap.style.height)||120;
   motionEl.style.transform = `translate(${(sway*bh).toFixed(1)}px,${(lift - bob*bh).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${sqx.toFixed(3)},${sqy.toFixed(3)})`;
@@ -1510,7 +1485,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; sideDir='R'; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false; downSide='R'; downAnim=null; downFlipCd=0; downMode=false; fadeFrom=null; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 function openMissions(){
   ensureDaily();
@@ -1684,7 +1659,7 @@ function digTreasure(t){
 let evT=0;
 function scheduleEvent(){ evT=22+Math.random()*20; }
 function maybeEvent(dt){
-  if(!P()||busy||picked||mv||turn||document.hidden||sheetOpen()||gameOpen()||feather) return;
+  if(!P()||busy||picked||mv||document.hidden||sheetOpen()||gameOpen()||feather) return;
   evT-=dt;
   if(evT>0) return;
   scheduleEvent();
@@ -1914,23 +1889,24 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 
 /* QA hooks (harmless, used by automated checks) */
 window.MP = {
-  S, P, goTo, startTurn, say, addCookies, addHearts, gainXP, spawnTreasure, treasures:()=>treasures,
+  S, P, goTo, say, addCookies, addHearts, gainXP, spawnTreasure, treasures:()=>treasures,
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
-  setFace(f){ startTurn(f>0?'R':'L'); },
-  state(){ return {px,py,vx,vy,face,dir,sideDir,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},upSide,upMode,downSide,downMode,flip:!!(upSideAnim||downAnim),upMirror:anim.mirror,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),fade:fadeDur?Math.round((NOW()-fadeT0)):null,roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)}}; },
+  setFace(f){ resetAngle(f>=0?0:Math.PI); },
+  state(){ return {px,py,vx,vy,pose,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},vis:+visAngle.toFixed(3),ring:ringIdx,ringCell:RING[ringIdx],tgtAngle:+(Math.hypot(vx,vy)>2?Math.atan2(vy,vx):visAngle).toFixed(3),spin:ringSpin,upMirror:anim.mirror,fadeDur,fadeAge:fadeDur?Math.round(NOW()-fadeT0):null,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)}}; },
   /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
   probe(ms=1200,step=70){
     const out=[]; const t0=NOW();
-    return new Promise(res=>{ const id=setInterval(()=>{ const a=anim||{}; out.push({row:a.row,col:a.col,mirror:!!a.mirror,turn:!!turn,cute:NOW()<cuteUntil}); if(NOW()-t0>=ms){ clearInterval(id); res(out); } },step); });
+    return new Promise(res=>{ const id=setInterval(()=>{ const a=anim||{}; out.push({row:a.row,col:a.col,mirror:!!a.mirror,vis:+visAngle.toFixed(3),ring:ringIdx,fadeDur}); if(NOW()-t0>=ms){ clearInterval(id); res(out); } },step); });
   },
   openMissions, openAdopt, openDecor, openAttend, openFeed, openPlay, openSettings, doFeed, doPlay,
   throwSnack, startAim, startFeather, toggleSleep, openGame, photo,
   showCute, stopCute, stroke:()=>strokePet(), tap:()=>tapPet(), cuteLeft:()=>Math.max(0,cuteUntil-NOW()),
-  digTreasure, spawnEvent:()=>{evT=0;}, endFeather, layout, setTurnDur:(ms)=>{turnDur=ms;}, getG:()=>G,
+  digTreasure, spawnEvent:()=>{evT=0;}, endFeather, layout, getG:()=>G,
   lockCam:(v)=>{camLock=v===undefined?camX:v; if(v===null)camLock=null;},
-  forceFace:(f)=>{ if(turn) turn=null; dir=(f>0?'R':'L'); sideDir=dir; face=f; anim={row:3,col:0,mirror:false}; drawPet(true); },
-  setFaceV5:(to)=>{ turn=null; faceCooldown=0; startTurn(to); },
+  setAngle:(a)=>{ visAngle=a; ringIdx=slotOf(a); fadeFrom=null; fadeShift=0; },
+  angleInfo:()=>({vis:+visAngle.toFixed(3),ring:ringIdx,cell:RING[ringIdx],spin:ringSpin,rate:angRateFor(Math.hypot(vx,vy))}),
+  ramps:()=>RING.map((c,i)=>({i,deg:i*45,...c})),
   animState:()=>anim,
   cellSize:()=>({w:parseFloat(wrap.style.width)||0,h:parseFloat(wrap.style.height)||0}),
   adoptAll:()=>{ PET_IDS.forEach(id=>{ if(!S.pets[id]) S.pets[id]=newPet(id); }); save(); },

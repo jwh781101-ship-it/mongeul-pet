@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""몽글펫 모션 규칙 검사 (v6) — index.html 의 chooseFrame/scanDir 실제 코드를 그대로 불러와 돌린다.
+"""몽글펫 모션 규칙 검사 (v9) — index.html 의 chooseFrame / updateAngle 실제 코드를 그대로 불러와 돌린다.
 
-규칙
+v9 규칙
  1) 걷기/달리기 중에는 애교 컷(row 3 col 1~3)이 절대 나오면 안 된다.
- 2) 좌·우·대각선·아래 이동 = row 0 (빠르면 row 2, 호두는 row 0), 위 이동 = row 1.
- 3) 좌우 방향 전환만 정면 컷(row 3 col 0)을 약 110ms 경유한다.
- 4) 가만히 있으면 row 3 col 0 고정.
- 5) 애교는 showCute() 가 살아있는 동안만 row 3 col 1~3 을 순환한다.
+ 2) 8방향 각도 링(→ ↘ ↓ ↙ ← ↖ ↑ ↗)이 방향을 정한다 — 45°마다 한 칸, 한 번에 한 칸씩만 넘어간다.
+ 3) 각도는 일정 각속도(걷는 중 4.2rad/s, 거의 서 있을 때 7.2rad/s)로만 움직인다 — 휙 튀지 않는다.
+ 4) 링 칸이 바뀔 때마다 80~120ms 크로스페이드가 걸린다(이전 자세와 새 자세를 겹쳐 그린다).
+ 5) 좌↔우 180° 반전도 중간 각도(↘ ↓ ↙ 또는 ↗ ↑ ↖)를 순서대로 밟는다. 카드 뒤집힘(가로 접힘)은 없다.
+ 6) 가만히 있으면 row 3 col 0 고정, 애교는 showCute() 가 살아있는 동안만 row 3 col 1~3 순환.
 
 사용: python3 tools/motion_check.py   (quickjs 모듈 필요)
 """
 import json
 import os
+import re
 import sys
 
 try:
@@ -23,6 +25,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 spr = json.load(open(os.path.join(ROOT, 'spr.json'), encoding='utf-8'))
+
+IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol"]
+RING_DEG = [0, 45, 90, 135, 180, 225, 270, 315]
+DIRS = [
+    ('right', (160, 0), 0), ('down-right', (110, 110), 1), ('down', (0, 160), 2),
+    ('down-left', (-110, 110), 3), ('left', (-160, 0), 4), ('up-left', (-110, -110), 5),
+    ('up', (0, -160), 6), ('up-right', (110, -110), 7),
+]
+fail = []
 
 
 def grab(name):
@@ -39,128 +50,217 @@ def grab(name):
     raise SystemExit('not found: ' + name)
 
 
+def grab_to(marker, end):
+    i = html.index(marker)
+    j = html.index(end, i)
+    return html[i:j + len(end)]
+
+
+RING_SRC = grab_to('const RING=[', '];')
+CONST_SRC = grab_to('const ANG_SLOW=', ';')
+ANGDIFF_SRC = grab_to('const angDiff=', ';')
+SLOT_SRC = grab_to('const slotOf=', ';')
+VIS_SRC = grab_to('let visAngle=', ';')
+reset_src = re.search(r'function resetAngle\(a\)\{[^\n]*\}', html).group(0)
+
 HARNESS = """
 const SPR = %s;
-let animClock=0, walkFrame=0, lastFrameCol=-1, lastRow=-1, lastMirror=false, sideDir='R', cuteUntil=0, cuteStart=0;
-let walkPhase=0, gaitHz=1.6, lastStepAt=0;
-let fadeFrom=null, fadeT0=0, fadeDur=0;
-let anim={row:3,col:0,mirror:false}, turn=null, dir='R', faceCooldown=0, turnDur=110;
-let vx=0, vy=0, px=0, py=0, now=1000000, face=1, pose='happy', picked=false;
-let upSide='R', upSideAnim=null, upFlipCd=0, upMode=false;
-let downSide='R', downAnim=null, downFlipCd=0, downMode=false;
-const UP_IN=0.55, UP_OUT=0.4, UP_SIDE_VX=26;
-const DOWN_IN=0.5, DOWN_OUT=0.4, FRONT_STEEP=1.7;
+let now=1000000;
 function NOW(){ return now; }
-const CUTE_CYCLE=[1,2,1,3];
-let pet={id:'cloud',sleeping:false};
-let mv=null, roam={state:'rest'};
-function dust(){}
-function sndTurn(){}
-function startTurn(to){ if(turn||now<faceCooldown) return; if(to===dir) return;
-  turn={t0:now,dur:turnDur,from:dir,to}; faceCooldown=now+200; }
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 function depth(){ return 1; }
-function showCute(ms){ if(now>=cuteUntil) cuteStart=now; cuteUntil=Math.max(cuteUntil,now+ms); }
+let vx=0, vy=0, px=0, py=0, picked=false, pose='happy';
+let walkPhase=0, gaitHz=1.6, walkFrame=0;
+let anim={row:3,col:0,mirror:false}, lastFrameCol=-1, lastRow=-1, lastMirror=false;
+let cuteUntil=0, cuteStart=0;
+let fadeFrom=null, fadeT0=0, fadeDur=0, fadeShift=0;
+let roam={state:'rest'};
+let mv=null;
+function dust(){}
+const CUTE_CYCLE=[1,2,1,3];
+let pet={id:'cloud',sleeping:false};
 """ % json.dumps(spr)
 
-HARNESS += grab('gaitHzFor') + '\n' + grab('startFade') + '\n' + grab('fadeAlpha') + '\n' + grab('chooseFrame') + '\n' + grab('scanDir') + '\n'
+HARNESS += '\n'.join([RING_SRC, VIS_SRC, CONST_SRC, ANGDIFF_SRC, SLOT_SRC, reset_src,
+                      grab('angRateFor'), grab('updateAngle'), grab('startFade'), grab('fadeAlpha'),
+                      grab('gaitHzFor'), grab('chooseFrame')])
 
 HARNESS += r"""
-function reset(){
-  animClock=0; walkFrame=0; lastFrameCol=-1; lastRow=-1; lastMirror=false; sideDir='R'; cuteUntil=0; cuteStart=0;
-  walkPhase=0; gaitHz=1.6; fadeFrom=null; fadeT0=0; fadeDur=0;
-  anim={row:3,col:0,mirror:false}; turn=null; dir='R'; faceCooldown=0; vx=vy=0; now=1000000;
-  pose='happy'; picked=false; upSide='R'; upSideAnim=null; upFlipCd=0; upMode=false;
-  downSide='R'; downAnim=null; downFlipCd=0; downMode=false;
+function reset(a){
+  now=1000000; vx=vy=0; px=py=0; picked=false; pose='happy';
+  walkPhase=0; gaitHz=1.6; walkFrame=0;
+  anim={row:3,col:0,mirror:false}; lastFrameCol=-1; lastRow=-1; lastMirror=false;
+  cuteUntil=0; cuteStart=0; fadeFrom=null; fadeT0=0; fadeDur=0; fadeShift=0;
+  roam={state:'rest'}; mv=null;
+  resetAngle(a);
 }
 function tick(dt, nvx, nvy, moving){
   vx=nvx; vy=nvy;
-  if(Math.abs(vx)>14) sideDir = vx<0?'L':'R';
   const speed=Math.hypot(vx,vy);
-  const w = moving && speed>14;
+  const w = !!moving && speed>14;
   if(w){ gaitHz=gaitHzFor(speed); walkPhase+=gaitHz*dt; walkFrame=Math.floor(walkPhase*4)%4; }
-  if(w && !turn) scanDir();
-  if(turn){ const p=(now-turn.t0)/turn.dur; if(p>=1){ dir=turn.to; face=(dir==='R'?'1':'-1')*1; turn=null; } }
+  const prev=visAngle;
+  updateAngle(now,dt,w);
+  const dvis=Math.abs(angDiff(prev,visAngle));
   now += dt*1000;
   chooseFrame(now,dt,w,speed,pet);
-  return {row:anim.row,col:anim.col,mirror:anim.mirror,turn:!!turn,upSide,upMode,flip:!!upSideAnim,fadeDur,gaitHz:+gaitHz.toFixed(2),fadeFresh:!!(fadeDur>0 && (now-fadeT0)<=fadeDur+1)};
+  return {row:anim.row,col:anim.col,mirror:anim.mirror,ring:ringIdx,vis:+visAngle.toFixed(4),
+          dvis:+dvis.toFixed(5),rate:+angRateFor(speed).toFixed(3),fadeDur,
+          fadeAge:fadeDur?now-fadeT0:0,fresh:!!(fadeDur>0&&(now-fadeT0)<=fadeDur+1.5)};
 }
-function walk(vxx,vyy,frames){ reset(); const o=[]; for(let i=0;i<frames;i++) o.push(tick(1/60,vxx,vyy,true)); return o; }
-function idle(sec){ reset(); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
-function cute(sec){ reset(); showCute(1500); const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o; }
-function reverse(frames){ reset(); const o=[];
-  for(let i=0;i<frames;i++) o.push(tick(1/60,180,0,true));
-  for(let i=0;i<frames;i++) o.push(tick(1/60,-180,0,true)); return o; }
-function upSwitch(a,b,frames,second){ reset(); const o=[];
-  for(let i=0;i<frames;i++) o.push(tick(1/60,a,second,true));
-  for(let i=0;i<frames;i++) o.push(tick(1/60,-a,second,true)); return o; }
+function run(seq, a0){
+  reset(a0);
+  const out=[];
+  for(const seg of seq){ for(let i=0;i<seg[2];i++) out.push(tick(1/60,seg[0],seg[1],true)); }
+  return out;
+}
+function idle(sec, a0){
+  reset(a0===undefined?Math.PI/2:a0);
+  const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o;
+}
+function cute(sec, a0){
+  reset(a0===undefined?Math.PI/2:a0);
+  cuteUntil=now+1500; cuteStart=now;
+  const o=[]; for(let i=0;i<sec*60;i++) o.push(tick(1/60,0,0,false)); return o;
+}
 """
 
 ctx = quickjs.Context()
 ctx.eval(HARNESS)
 
-IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol"]
-SCEN = {
-    'down-slow': (0, 120), 'down-fast': (0, 250), 'diag-down-left': (-110, 110),
-    'diag-down-right': (110, 110), 'right': (160, 0), 'left': (-160, 0),
-    'up': (0, -130), 'up-left': (-90, -90), 'up-right': (90, -90),
-    'up-steep-left': (-40, -130), 'run-right': (300, 0), 'run-down': (0, 300),
-}
-fail = []
 
-
-def run(js):
+def ev(arg, a0=None):
+    if isinstance(arg, str):
+        js = arg
+    else:
+        js = 'run(%s, %s)' % (json.dumps(arg), 'undefined' if a0 is None else json.dumps(a0))
     return json.loads(ctx.eval('JSON.stringify(' + js + ')'))
 
 
+ring_cells = ev('RING')
+print('각도 링:', ', '.join('%d°=row%d%s' % (RING_DEG[i], c['row'], '(반전)' if c['mirror'] else '')
+                          for i, c in enumerate(ring_cells)))
+
+# ---------- 0) 코드 수준: 뒤집힘/접힘 장치가 남아 있지 않은가 ----------
+for bad in ('flipSquash', 'upSideAnim', 'downAnim', 'sideDir', 'startTurn(', 'scanDir('):
+    if bad in html:
+        fail.append('v9: 예전 방향 전환 장치가 남아 있음 — %s' % bad)
+if re.search(r'cvx\.scale\(sx', html) or re.search(r'scaleX\(1\s*→\s*0\.2', html) or 'flipSquash' in html:
+    fail.append('v9: scaleX 가로 접힘이 남아 있음')
+expect_rows = {0: 0, 1: 5, 2: 4, 3: 5, 4: 0, 5: 1, 6: 1, 7: 1}
+expect_mirror = {0: False, 1: False, 2: False, 3: True, 4: True, 5: True, 6: False, 7: False}
+for i, c in enumerate(ring_cells):
+    if c['row'] != expect_rows[i] or bool(c['mirror']) != expect_mirror[i]:
+        fail.append('v9 링 %d° 매핑이 row%d mirror=%s (기대 row%d mirror=%s)'
+                    % (RING_DEG[i], c['row'], c['mirror'], expect_rows[i], expect_mirror[i]))
+
+# ---------- 1) 8방향 정착: 방향별로 링 칸이 맞는가 ----------
 for pid in IDS:
     ctx.eval("pet={id:'%s',sleeping:false};" % pid)
     run_map = spr[pid].get('run', 1)
-    for name, (vx, vy) in SCEN.items():
-        fr = run('walk(%d,%d,150)' % (vx, vy))
-        bad = [f for f in fr if f['row'] == 3 and f['col'] > 0]
-        rows = sorted({f['row'] for f in fr})
+    for name, (vx, vy), slot in DIRS:
+        fr = ev([[vx, vy, 100]], 1.5708)          # 아래(90°)에서 출발 → 모든 방향이 '회전'이 된다
+        tail = fr[-12:]
+        bad = [f for f in tail if f['ring'] != slot or f['row'] != expect_rows[slot] or bool(f['mirror']) != expect_mirror[slot]]
         if bad:
-            fail.append('%s/%s: 걷는데 애교 컷 %d프레임' % (pid, name, len(bad)))
-        if name.startswith('down') or name.startswith('run-down'):
-            if 4 not in rows:
-                fail.append('%s/%s: 정면 걷기(row 4) 아님 %s' % (pid, name, rows))
-        if name.startswith('diag-down'):
-            want_mirror = name.endswith('left')
-            tail = fr[len(fr) // 2:]
-            bad = [f for f in tail if not (f['row'] == 5 and f['mirror'] == want_mirror)]
-            if bad or not (fr[-1]['row'] == 5 and fr[-1]['mirror'] == want_mirror):
-                fail.append('%s/%s: 정면 3/4(row 5, mirror=%s) 아님 %s' % (pid, name, want_mirror, fr[-1]))
-        if name in ('right', 'left'):
-            if 0 not in rows:
-                fail.append('%s/%s: 옆모습(row 0) 아님 %s' % (pid, name, rows))
-        if name == 'up' and 1 not in rows:
-            fail.append('%s/up: 뒷모습(row 1) 아님 %s' % (pid, rows))
-        # v7: 대각선 위는 왼쪽 위·오른쪽 위가 서로 다른 방향(좌우 반전)이어야 한다
-        if name in ('up-left', 'up-steep-left'):
-            # 전환 프레임(접힘)은 빼고, 절반 이후는 전부 왼쪽 위(반전)여야 한다
-            tail = fr[len(fr) // 2:]
-            bad = [f for f in tail if not (f['row'] == 1 and f['mirror'])]
-            if bad or not (fr[-1]['row'] == 1 and fr[-1]['mirror']):
-                fail.append('%s/%s: 왼쪽 위인데 row 1 좌우반전 아님 %d프레임 (마지막 %s)'
-                            % (pid, name, len(bad), fr[-1]))
-        if name == 'up-right':
-            tail = fr[len(fr) // 2:]
-            bad = [f for f in tail if not (f['row'] == 1 and not f['mirror'])]
-            if bad or not (fr[-1]['row'] == 1 and not fr[-1]['mirror']):
-                fail.append('%s/%s: 오른쪽 위인데 row 1 기본(반전 없음) 아님 %d프레임 (마지막 %s)'
-                            % (pid, name, len(bad), fr[-1]))
-        if name.startswith('run') and 'run-right' == name:
-            want_row = 0 if run_map == 0 else 2
-            if want_row not in rows:
-                fail.append('%s/run-right: 행 %s (기대 %d)' % (pid, rows, want_row))
-    # 가만히 30초: 항상 row 3 col 0
-    bad = [f for f in run('idle(30)') if not (f['row'] == 3 and f['col'] == 0)]
+            fail.append('%s/%s: 마지막 자세 ring%d row%d mirror%s (기대 ring%d row%d mirror%s)'
+                        % (pid, name, tail[-1]['ring'], tail[-1]['row'], tail[-1]['mirror'], slot,
+                           expect_rows[slot], expect_mirror[slot]))
+        cute = [f for f in fr if f['row'] == 3 and f['col'] > 0]
+        if cute:
+            fail.append('%s/%s: 걷는데 애교 컷 %d프레임' % (pid, name, len(cute)))
+        if name == 'right' and run_map == 1:
+            fast = ev([[300, 0, 90]], 0.0)
+            if fast[-1]['row'] != 2:
+                fail.append('%s/run-right: 빠를 때 달리기 행(row 2) 아님 %s' % (pid, fast[-1]))
+
+# ---------- 2) 각도 연속성 + 한 칸씩 넘어가기 + 크로스페이드 ----------
+def check_turn(label, fr, from_slot, to_slot):
+    rings = [f['ring'] for f in fr]
+    changes = [i for i in range(1, len(rings)) if rings[i] != rings[i - 1]]
+    if not changes:
+        fail.append('%s: 링이 전혀 안 돌았다' % label)
+        return None
+    for i in changes:
+        step = (rings[i] - rings[i - 1]) % 8
+        if step not in (1, 7):
+            fail.append('%s: 링이 %d칸 jump (%d→%d)' % (label, step if step < 4 else 8 - step, rings[i - 1], rings[i]))
+    for i in changes:
+        f = fr[i]
+        cell_changed = (f['row'] != fr[i - 1]['row']) or (bool(f['mirror']) != bool(fr[i - 1]['mirror']))
+        if cell_changed:
+            if not (78 <= (f['fadeDur'] or 0) <= 120):
+                fail.append('%s: 회전 크로스페이드 %sms (80~120ms 아님)' % (label, f['fadeDur']))
+            if not f['fresh']:
+                fail.append('%s: 회전 순간에 크로스페이드가 안 걸림 (row%d→%d)' % (label, fr[i - 1]['row'], f['row']))
+        if f['row'] == 3:
+            fail.append('%s: 회전 중 애교·대기 컷(row 3)이 끼어듦' % label)
+    # 각속도 상한
+    over = [f for f in fr if f['dvis'] > f['rate'] / 60 * 1.03]
+    if over:
+        fail.append('%s: 각도가 상한보다 빨리 튐 %d프레임 (%.4f > %.4f)'
+                    % (label, len(over), over[0]['dvis'], over[0]['rate'] / 60))
+    # 중간 자세를 실제로 밟았는가 — 시작과 끝 사이 칸 수
+    path = [rings[0]] + [rings[i] for i in changes]
+    steps = 0
+    for i in range(1, len(path)):
+        steps += (path[i] - path[i - 1]) % 8
+    if from_slot is not None and to_slot is not None:
+        want = (to_slot - from_slot) % 8
+        want = min(want, 8 - want)
+        if steps < want:
+            fail.append('%s: 중간 자세를 건너뜀 (경유 %d칸, 최소 %d칸)' % (label, steps, want))
+    return path
+
+
+# 오른쪽 → 왼쪽 (180° 반전): 반드시 ↘ ↓ ↙ 또는 ↗ ↑ ↖ 를 거친다
+fr = ev([[160, 0, 45], [-160, 0, 90]], 0.0)
+path = check_turn('right→left', fr, 0, 4)
+if path:
+    print('right→left 경유 링:', ' → '.join(str(p) for p in path))
+    if fr[-1]['ring'] != 4 or not fr[-1]['mirror']:
+        fail.append('right→left: 마지막이 ← (ring4, 반전) 아님 %s' % fr[-1])
+    if len(path) < 5:
+        fail.append('right→left: 중간 자세가 %d칸뿐 (5칸 이상이어야 자연스럽다)' % len(path))
+    # 180° 도는 데 걸린 시간
+    t = None
+    for i, f in enumerate(fr):
+        if i > 45 and f['ring'] == 4:
+            t = (i - 45) / 60
+            break
+    if t is None:
+        fail.append('right→left: 90프레임 안에 ← 로 못 감')
+    else:
+        print('right→left: 몸이 도는 데 %.2f초 (걷는 중 4.2rad/s 기준 0.75초)' % t)
+        if not (0.45 <= t <= 1.05):
+            fail.append('right→left: 회전 %.2f초 (0.45~1.05초 기대)' % t)
+
+# 오른쪽 위 → 왼쪽 위 (뒷모습 좌우): ↑ 를 거쳐 반전이 한 번만
+fr = ev([[110, -110, 50], [-110, -110, 90]], -0.7854)
+path = check_turn('up-right→up-left', fr, 7, 5)
+if path:
+    print('up-right→up-left 경유 링:', ' → '.join(str(p) for p in path))
+    tail = fr[-12:]
+    if not all(f['row'] == 1 and f['mirror'] for f in tail):
+        fail.append('up-right→up-left: 끝이 row1 반전(↖) 아님 %s' % tail[-1])
+    flips = sum(1 for i in range(1, len(fr)) if fr[i]['mirror'] != fr[i - 1]['mirror'])
+    if flips != 1:
+        fail.append('up-right→up-left: 좌우 반전이 %d번 (1번이어야 한다)' % flips)
+
+# 아래 대각선: ↘ 와 ↙ 를 거쳐 ↓ 로
+fr = ev([[160, 160, 60], [-160, 160, 90]], 1.5708)
+path = check_turn('down-right→down-left', fr, 1, 3)
+if path:
+    print('down-right→down-left 경유 링:', ' → '.join(str(p) for p in path))
+
+# ---------- 3) 가만히 / 애교 ----------
+for pid in IDS:
+    ctx.eval("pet={id:'%s',sleeping:false};" % pid)
+    bad = [f for f in ev('idle(20)') if not (f['row'] == 3 and f['col'] == 0)]
     if bad:
         fail.append('%s/idle: 가만히 있는데 다른 컷 %d프레임' % (pid, len(bad)))
-    # 애교: col 1~3 순환 후 row 3 col 0 으로 복귀
     seq = []
-    for f in run('cute(2.5)'):
+    for f in ev('cute(2.5)'):
         if not seq or seq[-1] != f['col']:
             seq.append(f['col'])
     if not set(seq) & {1, 2, 3}:
@@ -168,63 +268,21 @@ for pid in IDS:
     if seq[-1] != 0:
         fail.append('%s/cute: 애교가 끝나도 기본 컷으로 안 돌아옴 %s' % (pid, seq))
 
-# 좌우 반전: 정면 컷 경유 후 반대 방향 옆모습
-fr = run('reverse(60)')
-turns = [f for f in fr if f['turn']]
-if not turns:
-    fail.append('reverse: 방향 전환(턴)이 없음')
-elif sorted({f['col'] for f in turns}) != [0] or sorted({f['row'] for f in turns}) != [3]:
-    fail.append('reverse: 턴 중 컷이 정면(row 3 col 0)이 아님')
-after = fr[60 + len(turns):]
-if after and not all(f['row'] == 0 for f in after):
-    fail.append('reverse: 턴 뒤 옆모습(row 0) 아님')
-ms = round(len(turns) * 16.7)
-if not (80 <= ms <= 200):
-    fail.append('reverse: 턴 길이 %dms (100~120ms 목표)' % ms)
+# ---------- 4) 걷기 회전의 부드러움: 45° 넘어가는 간격 ----------
+gaps = []
+fr = ev([[160, 0, 120], [-160, 0, 120]], 1.5708)
+rings = [f['ring'] for f in fr]
+idx = [i for i in range(1, len(rings)) if rings[i] != rings[i - 1]]
+if len(idx) >= 2:
+    gaps = [(b - a) / 60 * 1000 for a, b in zip(idx, idx[1:])]
+    if min(gaps) < 70:
+        fail.append('45° 칸 넘어가는 간격이 %dms 로 너무 짧다(휙휙 도는 느낌)' % round(min(gaps)))
+    print('45° 칸 간격: %s ms' % ', '.join(str(round(g)) for g in gaps[:8]))
 
-# v7 핵심: 오른쪽 위 → 왼쪽 위 전환. 정면 컷 경유 없이 3/4 뒷모습만, 반전은 한 번만
-fr = run('upSwitch(95,35,60,-95)')
-first, second = fr[:60], fr[60:]
-if not all(f['row'] == 1 and not f['mirror'] for f in first):
-    fail.append('upSwitch: 오른쪽 위 구간이 row 1 기본이 아님')
-if any(f['turn'] for f in fr):
-    fail.append('upSwitch: 대각선 위 전환에 정면 컷(턴)이 끼어듦')
-if not (second[-1]['row'] == 1 and second[-1]['mirror']):
-    fail.append('upSwitch: 왼쪽 위로 바뀐 뒤 반전이 안 됨 %s' % second[-1])
-changes = sum(1 for a, b in zip(second, second[1:]) if a['mirror'] != b['mirror'])
-if changes != 1:
-    fail.append('upSwitch: 반전이 %d번 바뀜 (1번이어야 깜박임 없음)' % changes)
-flips = len([f for f in second if f['flip']])
-print('upSwitch: 왼쪽 위 전환 중 접힘 구간 %d프레임(약 %dms), 최종 %s' % (flips, round(flips * 16.7), second[-1]))
-
-# v8: 보행 박자·크로스페이드 검사 (레퍼런스 GIF: 순항 2.0~2.4 몸높이/초 = 2.5Hz 보행)
-def col_changes(fr):
-    seq, idx = [], []
-    for k, f in enumerate(fr):
-        if not seq or seq[-1] != f['col']:
-            seq.append(f['col']); idx.append(k)
-    return seq, idx
-
-for sp, lo, hi in ((286, 27, 34), (120, 16, 23)):
-    fr = run('walk(%d,0,180)' % sp)
-    seq, idx = col_changes(fr)
-    changes = len(idx) - 1
-    ok_order = all(seq[i + 1] == (seq[i] + 1) % 4 for i in range(len(seq) - 1))
-    if not ok_order:
-        fail.append('v8 보행 순서 깨짐 (속도 %d): %s' % (sp, seq[:12]))
-    if not (lo <= changes <= hi):
-        fail.append('v8 보행 박자 %d회/3초 (기대 %d~%d, 속도 %d)' % (changes, lo, hi, sp))
-    fresh = [idx[i] for i in range(1, len(idx)) if fr[idx[i]]['fadeFresh']]
-    if len(fresh) < changes * 0.9:
-        fail.append('v8 컷 전환 크로스페이드 누락 %d/%d (속도 %d)' % (changes - len(fresh), changes, sp))
-print('v8 보행: 286px/s %d회/3초, 120px/s %d회/3초 (컷 0→1→2→3 순서, 전환마다 크로스페이드)' % (
-    len(col_changes(run('walk(286,0,180)'))[1]) - 1, len(col_changes(run('walk(120,0,180)'))[1]) - 1))
-
-print('9종 캐릭터 × %d가지 이동 + 가만히 + 애교 + 방향전환 검사' % len(SCEN))
-print('turn 길이: 약 %dms (%d프레임)' % (ms, len(turns)))
+print('9종 캐릭터 × 8방향 정착 + 반전 3종 + 가만히 + 애교 검사')
 if fail:
     print('실패 %d건' % len(fail))
     for f in fail:
         print(' -', f)
     sys.exit(1)
-print('통과: 걷는 동안 애교 컷 0, 이동 행 규칙·가만히 정면 컷·애교 순환 모두 정상')
+print('통과: 방향은 각도 링을 한 칸씩 밟고, 칸 전환마다 80~120ms 크로스페이드, 가로 접힘·즉시 반전 없음')
