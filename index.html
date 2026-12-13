@@ -609,7 +609,7 @@ function paintCell(id,row,col,mirror,sc){
   const im=sheetImg[id];
   const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
   wrap.style.width=W+'px'; wrap.style.height=H+'px'; cellW=W; cellH=H; lastSc=sc;
-  const d=Math.min(2, window.devicePixelRatio||1);
+  const d=Math.min(3, window.devicePixelRatio||1);
   const bw=Math.round(W*d), bh=Math.round(H*d);
   if(cvEl.width!==bw||cvEl.height!==bh){ cvEl.width=bw; cvEl.height=bh; }
   cvx.setTransform(1,0,0,1,0,0);
@@ -952,7 +952,7 @@ function updateMotion(now,dt){
   } else if(picked){
     tilt = clamp(vx/40,-12,12); sqy=1.03; sqx=.97;
   } else if(p.sleeping){
-    bob = Math.sin(now/900)*0.006;
+    bob = Math.sin(now/900)*0.006; tilt = -6;   // 살짝 기댄 잠
   } else {
     // idle breathing + tiny sway
     idleT += dt;

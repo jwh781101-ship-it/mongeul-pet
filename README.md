@@ -4,7 +4,11 @@ iPhone 세로 화면에 맞춘 힐링 펫 키우기 웹앱 (GitHub Pages 배포)
 
 ## 놀잇감
 - **9명의 친구**: 구름이·치즈·보리·몽실·모찌·퐁·루루·호두, 그리고 전설의 별이
-- **자연스러운 모션**: 3D 회전으로 부드럽게 몸을 돌리고, 통통 튀는 보폭·스쿼시&스트레치·먼지·발자국
+- **16컷 스프라이트 애니메이션 (v5)**: 한 마리당 4×4 = 16컷 시트
+  (1행 옆모습 걷기 · 2행 뒷모습 걷기 · 3행 점프/달리기 · 4행 정면 앉기·손흔들기·웃기)
+- **번쩍임 0**: 미리 디코딩한 시트 한 장을 `<canvas>`에 `drawImage`로 그려 프레임을 바꿔요
+- **자연스러운 방향 전환**: 좌↔우로 갈 때 3D 카드 회전 없이 **정면 컷을 130ms 거쳐** 몸을 돌아요.
+  위로 걸으면 뒷모습, 아래로 오면 정면 컷.
 - **쓰다듬기**: 문지르면 하트와 친밀도, 12번 연속이면 특별 반응
 - **들어 올리기 / 불러오기**: 꾹 눌러 들고 옮기기, 바닥을 꾹 눌러 부르기
 - **간식 던지기 · 깃털 놀이**: 원하는 곳으로 던지면 쫓아가 잡고, 손가락을 따라오는 깃털을 쫓아요
@@ -18,12 +22,17 @@ iPhone 세로 화면에 맞춘 힐링 펫 키우기 웹앱 (GitHub Pages 배포)
 
 ## 구조
 - `index.html` — 앱 본체(HTML/CSS/JS 단일 파일)
-- `art.js` — 펫별 이미지 크기·정렬 메타데이터 (`tools/build_art.py` 생성)
-- `i_<pet>_<pose>.png`, `i_w_<pet>_<n>.png` — 펫 이미지
-- `art_src/` — 원본 생성 시트와 레거시 원본
+- `spr.js` / `spr.json` — 펫별 16컷 시트 메타데이터(셀 크기·머리 기준점) (`tools/build_sheets.py` 생성)
+- `spr_<pet>.png` — 4열 × 4행 = 16컷 스프라이트 시트(투명 PNG, 200색)
+- `i5_<pet>.png` — 카드·간식게임용 정면 정지컷
+- `art_src_v5/` — 16컷 원본 생성 시트
+- `art.js` / `i_*.png` / `art_src/` — v4 이전 아트(보존)
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` — PWA
 
 ## 개발
 ```
-python3 tools/build_art.py   # art_src → i_*.png + art.js
+python3 tools/build_sheets.py             # art_src_v5 → spr_*.png + spr.js + i5_*.png
+python3 tools/build_art.py                # (구) art_src → i_*.png + art.js
 ```
+
+16컷 시트를 만드는 `images` 프롬프트 규칙(행 순서)은 `art_src_v5/gen.sh` 참고.
