@@ -740,7 +740,7 @@ function chooseFrame(now,dt,walking,speed,p){
       row = frontMode?4:5; mirror = frontMode?false:downMirror;
       col=walkFrame%4;
     } else {                                  // 좌우·대각선·아래 = 측면 걷기(빠르면 달리기)
-      const run = S.run && speed>320;
+      const run = S.run && !(roam.state==='walk' && !mv) && speed>205;   // 자유 산책은 달리기 컷을 쓰지 않는다
       row = run?2:0; mirror = sideDir==='L';
       col=walkFrame%4;
     }
@@ -984,11 +984,15 @@ function scanDir(){
    · 직선이 아니라 최대 3.1 rad/s로 호를 그리며 방향을 바꾼다
    · 러그(560,1040) 둘레 반경 250×92를 한 바퀴씩 돌고, 22%는 조금 멀리 간다
    · 도착하면 0.42~1.37초(가끔 1.6~3.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
-const ROAM_SPEED=260, ROAM_TURN=3.1;
+const ROAM_SPEED=300, ROAM_TURN=3.1;
 const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=250, ROAM_RY=92;
 let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
 let roamHold=0;
-function gaitHzFor(sp){ return clamp(2.55*Math.sqrt(Math.max(sp,40)/280), 1.15, 3.0); }
+function gaitHzFor(sp){
+  /* 보행 주기는 '몸높이당 속도'에 √로 붙는다 — GIF 순항 2.15몸높이/초에서 2.55Hz */
+  const bh=140*depth();
+  return clamp(2.55*Math.sqrt(Math.max(sp,40)/bh/2.15), 1.15, 3.0);
+}
 /* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
 function roamActive(){
   const p=P();

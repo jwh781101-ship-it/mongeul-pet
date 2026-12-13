@@ -53,11 +53,13 @@ const DOWN_IN=0.5, DOWN_OUT=0.4, FRONT_STEEP=1.7;
 function NOW(){ return now; }
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
+let mv=null, roam={state:'rest'};
 function dust(){}
 function sndTurn(){}
 function startTurn(to){ if(turn||now<faceCooldown) return; if(to===dir) return;
   turn={t0:now,dur:turnDur,from:dir,to}; faceCooldown=now+200; }
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+function depth(){ return 1; }
 function showCute(ms){ if(now>=cuteUntil) cuteStart=now; cuteUntil=Math.max(cuteUntil,now+ms); }
 """ % json.dumps(spr)
 
@@ -102,7 +104,7 @@ SCEN = {
     'down-slow': (0, 120), 'down-fast': (0, 250), 'diag-down-left': (-110, 110),
     'diag-down-right': (110, 110), 'right': (160, 0), 'left': (-160, 0),
     'up': (0, -130), 'up-left': (-90, -90), 'up-right': (90, -90),
-    'up-steep-left': (-40, -130), 'run-right': (340, 0), 'run-down': (0, 340),
+    'up-steep-left': (-40, -130), 'run-right': (300, 0), 'run-down': (0, 300),
 }
 fail = []
 
