@@ -1304,6 +1304,7 @@ function throwSnack(wx,wy){
   busy=true;
   /* v10: 간식은 바닥에 닿아도 사라지지 않는다 — 펫이 다가와 먹을 때까지 바닥/러그 위에 남아 있다 */
   const el=document.createElement('div'); el.className='toy treat'; el.textContent=rnd(['🍪','🍖','🥕','🍓','🍩']);
+  el.style.zIndex=String(10+Math.round(wy)+2);   /* v10: 펫과 같은 깊이로 정렬 — 펫 뒤에 놓인 간식은 펫 몸에 가린다 */
   items.appendChild(el);
   const sx=px, sy=py-60, dur=520, t0=NOW();
   el.style.left=sx+'px'; el.style.top=sy+'px';
@@ -1350,6 +1351,7 @@ function startFeather(){
   feather={el, until:NOW()+10000, x:px, y:py-80, hits:0, last:NOW(), lockCam:true};
   camLock=camX;
   el.style.left=feather.x+'px'; el.style.top=feather.y+'px';
+  el.style.zIndex=String(10+Math.round(feather.y)+2);
   hint('🪶 손가락으로 깃털을 움직여 봐!', 4000);
   say('저기 깃털이다!',1800);
   lure={x:feather.x,y:feather.y};
@@ -1373,6 +1375,7 @@ function moveFeather(cx,cy){
   const [wx,wy]=toWorld(cx,cy);
   feather.x=clampX(wx); feather.y=clampY(wy);
   feather.el.style.left=feather.x+'px'; feather.el.style.top=feather.y+'px';
+  feather.el.style.zIndex=String(10+Math.round(feather.y)+2);
   lure={x:feather.x,y:feather.y};
 }
 function burstSparkAt(wx,wy){ const [sx,sy]=toScreen(wx,wy); sparkle(3,true,sx,sy); }
@@ -1398,6 +1401,7 @@ async function doPlay(){
     for(let n=0;n<3;n++){
       const tx=clampX(camX+vw*(.2+.6*Math.random())), ty=clampY(HZ+140+Math.random()*(YMAX-HZ-140));
       const e=document.createElement('div'); e.className='toy'; e.textContent=toy;
+      e.style.zIndex=String(10+Math.round(ty)+2);
       e.style.left=(px)+'px'; e.style.top=(py-70)+'px'; items.appendChild(e);
       const dur=520,t0=NOW(),sx=px,sy=py-70;
       await new Promise(res=>{ (function fly(now){ const t=clamp((now-t0)/dur,0,1); e.style.left=(sx+(tx-sx)*t)+'px'; e.style.top=(sy+(ty-sy)*t-Math.sin(t*Math.PI)*150)+'px'; if(t<1) requestAnimationFrame(fly); else res(); })(NOW()); });
