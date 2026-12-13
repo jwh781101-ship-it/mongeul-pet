@@ -1,6 +1,6 @@
 /* 몽글펫 service worker — network first so new versions land quickly */
-const C = 'mongeul-v4';
-const CORE = ['./', './index.html', './art.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png'];
+const C = 'mongeul-v5';
+const CORE = ['./', './index.html', './spr.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(C);

@@ -124,10 +124,9 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 /* ---------- pet ---------- */
 #petwrap{position:absolute;left:0;top:0;z-index:10;will-change:transform;transform-origin:50% 100%}
 #petshadow{position:absolute;left:50%;bottom:-7px;height:16px;transform:translateX(-50%);background:radial-gradient(#00000066,transparent 70%);border-radius:50%;z-index:-1;transition:opacity .2s}
-#flip{width:100%;height:100%;transform-origin:50% 100%;perspective:560px}
-#turn{width:100%;height:100%;transform-origin:50% 100%;transform-style:preserve-3d}
 #motion{width:100%;height:100%;transform-origin:50% 100%;position:relative}
-#pet{width:100%;height:100%;background-repeat:no-repeat;background-position:bottom center;background-size:contain;pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 3px #0000001f)}
+/* v5: 16컷 스프라이트 시트를 캔버스에 한 장으로 그린다 (프레임 교체 시 번쩍임 없음) */
+#petcv{width:100%;height:100%;display:block;pointer-events:none;image-rendering:auto;transform:translateZ(0);filter:drop-shadow(0 4px 3px #0000001f)}
 #acc{position:absolute;left:50%;top:0;transform:translate(-50%,-46%);font-size:40px;line-height:1;pointer-events:none;opacity:0;transition:opacity .3s;z-index:3;filter:drop-shadow(0 2px 2px #0003)}
 #bubble{position:absolute;left:50%;bottom:calc(100% + 8px);background:#fff;border-radius:18px;padding:9px 14px;font-size:16px;font-weight:700;line-height:1.35;
   box-shadow:0 3px 0 #e8c9a0,0 6px 14px #0001;width:max-content;max-width:230px;min-width:54px;text-align:center;pointer-events:none;opacity:0;
@@ -135,8 +134,8 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #bubble.on{opacity:1;transform:translateX(-50%) scale(var(--iz,1))}
 #bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#fff}
 #bubble.big{font-size:18px;background:#fff6d8;box-shadow:0 3px 0 #eccb8a,0 6px 14px #0001}
-#petwrap.sleeping #pet{filter:drop-shadow(0 4px 3px #0000001f) saturate(.85)}
-#petwrap.picked #pet{filter:drop-shadow(0 8px 8px #0000002a)}
+#petwrap.sleeping #petcv{filter:drop-shadow(0 4px 3px #0000001f) saturate(.85)}
+#petwrap.picked #petcv{filter:drop-shadow(0 8px 8px #0000002a)}
 
 /* floating fx */
 #fx{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:hidden}
@@ -324,9 +323,9 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
       <div id="petwrap">
         <div id="bubble"></div>
         <div id="petshadow"></div>
-        <div id="flip"><div id="turn"><div id="motion">
-          <div id="pet"></div><div id="acc"></div>
-        </div></div></div>
+        <div id="motion">
+          <canvas id="petcv" width="120" height="120" aria-hidden="true"></canvas><div id="acc"></div>
+        </div>
       </div>
       <div id="night"></div>
     </div>
@@ -380,6 +379,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 </div>
 <div id="install"></div>
 
+<script src="spr.js"></script>
 <script src="art.js"></script>
 <script>
 'use strict';
@@ -548,12 +548,13 @@ function confetti(n=14){
 /* ---------- layout / camera ---------- */
 const WW=2000, WH=1300, HZ=440, YMIN=620, YMAX=1200, XMIN=90, XMAX=1950;
 const K = 0.52;
-const room=$('#room'), world=$('#world'), wrap=$('#petwrap'), petEl=$('#pet'), flipEl=$('#flip'), turnEl=$('#turn'), motionEl=$('#motion'), shadowEl=$('#petshadow'), bub=$('#bubble'), fx=$('#fx'), items=$('#items'), accEl=$('#acc');
+const room=$('#room'), world=$('#world'), wrap=$('#petwrap'), motionEl=$('#motion'), shadowEl=$('#petshadow'), bub=$('#bubble'), fx=$('#fx'), items=$('#items'), accEl=$('#acc');
 let Z=1, vw=390, vh=844, camX=0, camGoalX=0, panUntil=0;
 let px=560, py=1010, vx=0, vy=0, face=1, pose='happy', curArt='';
+let dir='R';   // 바라보는 방향 L/R/U/D — 4x4 시트의 행 선택에 쓴다
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
 let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0;
-let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=400;
+let turn=null, faceCooldown=0, lastT=NOW(), camT=0, turnDur=130;
 const toWorld=(cx,cy)=>{ const r=room.getBoundingClientRect(); return [(cx-r.left)/Z+camX, (cy-r.top)/Z]; };
 const toScreen=(wx,wy)=>{ const r=room.getBoundingClientRect(); return [(wx-camX)*Z, wy*Z]; };
 const depth = ()=>0.86 + 0.30*clamp((py-HZ)/(YMAX-HZ),0,1);
@@ -579,32 +580,63 @@ function camFollow(dt){
 }
 
 /* ---------- pet drawing ---------- */
-function artFor(id, p){ const a=ART[id]; if(!a) return null; return a[p]||a.happy; }
-function drawPet(){
-  const p=P(); if(!p) return;
-  pose = poseNow();
-  let src, w, h;
-  if(pose==='walk'){
-    const frames=ART[p.id].walk, i=walkFrame%frames.length;
-    w = Math.max(...frames.map(f=>f[0]))*1.22; h = Math.max(...frames.map(f=>f[1]))*1.22;
-    src = `i_w_${p.id}_${i}.png`;
-  }else{
-    const a = artFor(p.id, pose==='sleep'?'sleep':pose==='sulk'?'sulk':pose==='lie'?'lie':'happy');
-    w=a[0]; h=a[1]; src=`i_${p.id}_${pose==='sleep'?'sleep':pose==='sulk'?'sulk':pose==='lie'?'lie':'happy'}.png`;
+/* ---------- pet drawing : v5 4x4 스프라이트 시트 + 캔버스 ---------- */
+const PET_BASE_H = 106;              // depth=1 일 때 화면 속 몸 높이(px) — 예전의 절반 이하
+const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
+const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
+let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
+let anim={row:3,col:0,mirror:false};
+let nextEmote=0, emoteUntil=0, emoteCol=0, lastFrameCol=-1;
+
+function loadSheet(id){
+  const S=SPR[id]; if(!S) return null;
+  let im=sheetImg[id];
+  if(!im){
+    im=sheetImg[id]=new Image();
+    im.decoding='async';
+    im.onload=()=>{ if(P()){ if(P().id===id) drawPet(true); } else { drawStarterArt(); } };
+    im.src=S.sheet;
+    if(im.decode) im.decode().then(()=>{ if(P()&&P().id===id) drawPet(true); }).catch(()=>{});
   }
-  const sc=depth()*K;
-  const W=Math.round(w*sc), H=Math.round(h*sc);
-  wrap.style.width=W+'px'; wrap.style.height=H+'px'; lastSc=sc;
-  if(src!==curArt){ curArt=src; petEl.style.backgroundImage=`url(${src})`; }
-  petEl.style.backgroundSize='contain';
+  return im;
+}
+function sheetReady(id){ const im=sheetImg[id]; return !!(im && im.complete && im.naturalWidth); }
+
+/* 시트의 한 칸을 캔버스에 그린다. 시트는 이미 디코딩된 한 장이라 프레임이 바뀌어도 번쩍이지 않는다. */
+function paintCell(id,row,col,mirror,sc){
+  const S=SPR[id]; if(!S) return false;
+  if(!sheetReady(id)) return false;
+  const im=sheetImg[id];
+  const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
+  wrap.style.width=W+'px'; wrap.style.height=H+'px'; cellW=W; cellH=H; lastSc=sc;
+  const d=Math.min(2, window.devicePixelRatio||1);
+  const bw=Math.round(W*d), bh=Math.round(H*d);
+  if(cvEl.width!==bw||cvEl.height!==bh){ cvEl.width=bw; cvEl.height=bh; }
+  cvx.setTransform(1,0,0,1,0,0);
+  cvx.clearRect(0,0,bw,bh);
+  cvx.scale(d,d);
+  cvx.imageSmoothingEnabled=true;
+  if(cvx.imageSmoothingQuality) cvx.imageSmoothingQuality='high';
+  if(mirror){ cvx.translate(W,0); cvx.scale(-1,1); }
+  cvx.drawImage(im, col*S.cw, row*S.ch, S.cw, S.ch, 0, 0, W, H);
+  return true;
+}
+function drawPet(force){
+  const p=P(); if(!p) return;
+  const S=SPR[p.id]; if(!S) return;
+  pose = poseNow();
+  loadSheet(p.id);
+  const sc=(PET_BASE_H/S.bh)*depth();
+  const W=Math.max(24,Math.round(S.cw*sc)), H=Math.max(24,Math.round(S.ch*sc));
+  wrap.style.width=W+'px'; wrap.style.height=H+'px';
+  const a=anim||{row:3,col:0,mirror:false};
+  const key=p.id+'|'+a.row+'|'+a.col+'|'+(a.mirror?1:0)+'|'+W+'|'+H;
+  if(!force && key===drawnKey) return;
+  if(!paintCell(p.id,a.row,a.col,a.mirror,sc)) return;   // 디코딩 전이면 이전 화면 그대로
+  drawnKey=key;
   placeAcc();
 }
-function updateWalkArt(){
-  const p=P(); if(!p||pose!=='walk') return;
-  const src=`i_w_${p.id}_${walkFrame}.png`;
-  if(src!==curArt){ curArt=src; petEl.style.backgroundImage=`url(${src})`; }
-}
-let walkFrame=0;
+function updateWalkArt(){ /* v5: 캔버스가 매 프레임 직접 그린다 */ }
 function poseNow(){
   const p=P(); if(!p) return 'happy';
   if(p.sleeping) return 'sleep';
@@ -614,16 +646,53 @@ function poseNow(){
   return 'happy';
 }
 function setPose(p){ if(pose!==p){ pose=p; drawPet(); } }
+/* 방향·상태에 따라 16컷 중 어느 칸을 그릴지 고른다 */
+function chooseFrame(now,dt,walking,speed,p){
+  const S=SPR[p.id]||{run:1};
+  let row=3, col=0, mirror=false;
+  const step=(fr)=>{ animClock+=dt*1000; if(animClock>=fr){ animClock-=fr; walkFrame=(walkFrame+1)%4; } };
+  if(turn){                                   // 몸 돌기: 정면 컷으로 잠깐 경유 (카드 뒤집힘 없음)
+    row=3; col=0; animClock=0;
+  } else if(p.sleeping){
+    row=3; col=2;                             // 눈 감은 컷으로 쿨쿨
+  } else if(walking && !picked){
+    if(dir==='L'||dir==='R'){                 // 측면 걷기 / 달리기
+      const run = S.run && Math.abs(vx)>205;
+      row = run?2:0; mirror = dir==='L';
+      step(run?92:Math.max(78,Math.min(126,122-speed*0.055)));
+      col=walkFrame%4;
+    } else if(dir==='U'){                     // 위로 = 뒷모습
+      row=1; step(Math.max(86,Math.min(130,126-speed*0.06))); col=walkFrame%4;
+    } else {                                  // 아래로 = 정면
+      row=3; step(Math.max(112,Math.min(158,152-speed*0.05))); col=walkFrame%4;
+    }
+  } else if(picked){
+    row=3; col=1;                             // 들려서 발버둥
+  } else if(pose==='sulk'){
+    row=3; col=3;
+  } else if(pose==='lie'){
+    row=3; col=0;
+  } else {                                    // 서 있기: 가끔 손흔들기·웃기·박수
+    if(now>emoteUntil && now>nextEmote){
+      emoteUntil=now+1150; emoteCol=1+((Math.random()*3)|0); nextEmote=now+5200+Math.random()*5400;
+    }
+    col = now<emoteUntil? emoteCol : 0;
+  }
+  if(col!==lastFrameCol && !turn && row===0 && (col===1||col===3)) dust(px,py,1);
+  lastFrameCol=col;
+  anim={row,col,mirror};
+}
 function placeAcc(){
   const p=P(); if(!p) return;
   const st=stageOf(p);
   const showAcc = st && pose!=='sleep' && pose!=='lie' && pose!=='sulk';
-  const a=ART[p.id].happy; const sc=K*depth();
+  const S=SPR[p.id]; if(!S) return;
+  const W=parseFloat(wrap.style.width)||120, H=parseFloat(wrap.style.height)||120;
   accEl.textContent = st>=2?'👑':st>=1?'🎀':'';
   accEl.style.opacity = showAcc? '1':'0';
-  accEl.style.fontSize = Math.round(54*sc)+'px';
-  accEl.style.left = (a[2][0]*sc)+'px';
-  accEl.style.top = (a[2][1]*sc + (st>=2?6:14))+'px';
+  accEl.style.fontSize = Math.round(H*0.17)+'px';
+  accEl.style.left = (S.acc[0]*W)+'px';
+  accEl.style.top = (S.acc[1]*H + (st>=2?2:6))+'px';
   motionEl.style.setProperty('--acc',st);
 }
 function sizePet(){ if(P()) drawPet(); }
@@ -812,11 +881,21 @@ function callPet(x,y){
 }
 function startTurn(to){
   if(turn||NOW()<faceCooldown) return;
-  if(to===face) return;
-  turn={t0:NOW(), dur:turnDur, from:face, to, dir:to>face?1:-1, swapped:false};
-  faceCooldown=NOW()+380;
+  if(to===dir) return;
+  turn={t0:NOW(), dur:turnDur, from:dir, to};
+  faceCooldown=NOW()+200;
   sndTurn();
-  if(Math.random()<.5) dust(px,py,3);
+  if(Math.random()<.4) dust(px,py,2);
+}
+/* 지금 속도 방향으로 4방향 중 하나를 고른다. 대각선 흔들림을 막으려 비율 조건을 둔다. */
+function scanDir(){
+  const ax=Math.abs(vx), ay=Math.abs(vy);
+  if(ax<16 && ay<16) return;
+  let nd=dir;
+  if(ax>=ay*1.5) nd = vx<0?'L':'R';
+  else if(ay>=ax*1.5) nd = vy<0?'U':'D';
+  else return;
+  if(nd!==dir) startTurn(nd);
 }
 function updateMotion(now,dt){
   const p=P(); if(!p) return;
@@ -846,41 +925,28 @@ function updateMotion(now,dt){
   speed=Math.hypot(vx,vy);
   walking=!picked && !p.sleeping && speed>14;
 
-  // ---- facing / turn ----
-  if(walking && Math.abs(vx)>22){
-    const want=vx<0?-1:1;
-    if(want!==face) startTurn(want);
-  }
-  let ang=0, turnP=0;
+  // ---- 방향 전환 ----
+  // 카드가 뒤집히는 rotateY 는 삭제. 정면 컷(row 3)을 130ms 거쳐 몸을 돌린다.
+  if(walking && !turn) scanDir();
+  let turnP=0;
   if(turn){
     turnP=clamp((now-turn.t0)/turn.dur,0,1);
-    const e = turnP<.5 ? easeInOut(turnP*2) : easeInOut((1-turnP)*2);
-    if(turnP<.5){ ang = 88*e*turn.dir; }
-    else {
-      if(!turn.swapped){ turn.swapped=true; face=turn.to; }
-      ang = -88*e*turn.dir;
-    }
-    if(turnP>=1){ turn=null; ang=0; }
+    if(turnP>=1){ dir=turn.to; face=(dir==='R'?1:-1); turn=null; turnP=0; }
   }
-  flipEl.style.transform = `scaleX(${face})`;
-  turnEl.style.transform = ang? `rotateY(${ang}deg)` : '';
 
   // ---- pose / walk cycle / bounce ----
   let bob=0, tilt=0, sqx=1, sqy=1, lift=0;
   if(walking!==isWalking){
-    if(walking) petEl.animate([{transform:'scale(1,1)'},{transform:'scale(1.06,.92)'},{transform:'scale(1,1)'}],{duration:260,easing:'ease-out'});
-    else if(!picked) petEl.animate([{transform:'scale(1,1)'},{transform:'scale(.97,1.04)'},{transform:'scale(1.04,.96)'},{transform:'scale(1,1)'}],{duration:300,easing:'ease-out'});
+    if(walking) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(1.06,.92)'},{transform:'scale(1,1)'}],{duration:260,easing:'ease-out'});
+    else if(!picked) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(.97,1.04)'},{transform:'scale(1.04,.96)'},{transform:'scale(1,1)'}],{duration:300,easing:'ease-out'});
   }
   isWalking=walking;
   if(walking){
     walkPhase += speed*dt/96;
-    const nf = Math.floor(walkPhase*6)%6;
-    if(nf!==walkFrame){ walkFrame=nf; if(pose==='walk') updateWalkArt(); }
     const cyc = walkPhase*Math.PI*2;
     bob = Math.abs(Math.sin(cyc*2))*0.045;
     tilt = Math.sin(cyc)*2.2 + Math.max(-3,Math.min(3,vx/90));
     sqx = 1 + bob*.5; sqy = 1 - bob*.7;
-    if(nf!==walkStep){ walkStep=nf; if(nf===2||nf===5){ dust(px,py,2); } }
     walkSec += dt;
     if(walkSec>=1){ const s1=Math.floor(walkSec); walkSec-=s1; bumpDaily('walk', s1); }
   } else if(picked){
@@ -894,7 +960,7 @@ function updateMotion(now,dt){
     sqy = 1 + br*0.012; sqx = 1 - br*0.008;
     if(pose!=='lie') tilt = Math.sin(now/2300)*.8;
   }
-  if(turnP>0) { const pk=Math.sin(turnP*Math.PI); lift=-9*pk; sqx=1+pk*.06; sqy=1-pk*.09; tilt += -5*(turn?turn.dir:0)*pk; }
+  if(turnP>0) { const pk=Math.sin(turnP*Math.PI); lift=-7*pk; sqx=1+pk*.07; sqy=1-pk*.10; }
   // bob applied as translate in px relative to pet height
   const bh = parseFloat(wrap.style.height)||120;
   motionEl.style.transform = `translateY(${(lift - bob*bh).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${sqx.toFixed(3)},${sqy.toFixed(3)})`;
@@ -908,9 +974,12 @@ function updateMotion(now,dt){
   // ---- depth size ----
   const scNow=K*depth();
   if(Math.abs(scNow-lastSc)>.006){ sizePet(); }
+  // ---- 16컷 중 그릴 칸 결정 → 캔버스 ----
+  chooseFrame(now,dt,walking,speed,p);
+  drawPet();
   // ---- pose switching ----
   const np = poseNow();
-  if(np!==pose){ pose=np; walkFrame=0; drawPet(); }
+  if(np!==pose){ pose=np; }
   wrap.style.transform = `translate3d(${(px-0).toFixed(1)}px,${(py).toFixed(1)}px,0) translate(-50%,-100%)`;
   wrap.style.zIndex = String(10+Math.round(py));
   placeShadowAndAcc();
@@ -1265,7 +1334,7 @@ function openAdopt(){
     const lockLevel = id==='byeol' && ownedCount()<4;
     return `<div class="card ${cur?'sel':''} ${own?'':'locked'}">
       ${lockLevel?'<div class="badge">🔒 전설</div>':''}
-      <img src="i_${id}_happy.png" alt="">
+      <img src="i5_${id}.png" alt="">
       <div class="t">${own?S.pets[id].name:pt.name} ${stageOf(S.pets[id]||{lv:1})?'⭐':''}</div>
       <div class="d">${own? (S.pets[id].lv>=8?'반짝이는 모습':S.pets[id].lv>=4?'한 뼘 큰 모습':'아기 ')+' · '+bondName(S.pets[id].bond||0) : pt.desc}</div>
       <button class="pill ${own?(cur?'green':''):(S.cookies<pt.price||lockLevel?'gray':'')}" data-id="${id}" data-own="${own?1:0}" data-lock="${lockLevel?1:0}">${own?(cur?'함께 있는 중':'만나러 가기'):(lockLevel?'친구 4명 필요':(pt.price?'🍪 '+pt.price+' 입양':'무료 입양'))}</button>
@@ -1287,8 +1356,8 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; pose='happy'; walkFrame=0; snapCam(); drawPet(); }
-function preloadPet(id){ ['happy','sleep','sulk','lie'].forEach(n=>{ const i=new Image(); i.src=`i_${id}_${n}.png`; }); for(let k=0;k<6;k++){ const i=new Image(); i.src=`i_w_${id}_${k}.png`; } }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; face=1; dir='R'; pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; snapCam(); drawPet(true); }
+function preloadPet(id){ loadSheet(id); }
 function openMissions(){
   ensureDaily();
   const html=(S.missions.list||[]).map(m=>{
@@ -1342,9 +1411,16 @@ async function photo(){
   const c=document.createElement('canvas'); c.width=900; c.height=1100; const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,1100); g.addColorStop(0,'#ffe9c9'); g.addColorStop(1,'#ffc9d8'); x.fillStyle=g; x.fillRect(0,0,900,1100);
   x.fillStyle='#ffffff88'; for(let i=0;i<16;i++){ x.beginPath(); x.arc(60+i*56,60+(i%3)*34,9,0,7); x.fill(); }
-  const im=new Image(); im.src=`i_${p.id}_${pose==='sulk'?'sulk':'happy'}.png`; try{ await im.decode(); }catch(e){}
-  const h=700, w=im.naturalWidth? im.naturalWidth*h/im.naturalHeight : 700;
-  x.shadowColor='#0003'; x.shadowBlur=30; x.drawImage(im,(900-w)/2,210,w,h); x.shadowBlur=0;
+  const im=loadSheet(p.id);
+  try{ if(im && im.decode) await im.decode(); }catch(e){}
+  const S=SPR[p.id];
+  if(S && sheetReady(p.id)){
+    const a=anim||{row:3,col:0,mirror:false};
+    const h=700, w=h*S.cw/S.ch;
+    x.shadowColor='#0003'; x.shadowBlur=30;
+    x.drawImage(im, a.col*S.cw, a.row*S.ch, S.cw, S.ch, (900-w)/2, 210, w, h);
+    x.shadowBlur=0;
+  }
   const msg=bub.textContent||rnd(PETS[p.id].lines);
   x.fillStyle='#fff'; x.strokeStyle='#e8c9a0'; x.lineWidth=6;
   if(x.roundRect){ x.beginPath(); x.roundRect(110,70,680,130,40); x.fill(); x.stroke(); }
@@ -1492,9 +1568,8 @@ function openGame(){
   closeInstall();
   const p=P(); if(!p) return;
   if(p.sleeping){ say('쿨쿨… 자는 중이야'); return; }
-  const a=ART[p.id].happy; const sc=Math.min(1,120/(a[1]));
-  $('#gimg').style.backgroundImage=`url(i_${p.id}_happy.png)`;
-  $('#gres').classList.remove('on'); $('#game').classList.add('on');
+  if(!SPR[p.id]) return;
+  $('#gimg').style.backgroundImage=`url(i5_${p.id}.png)`;  $('#gres').classList.remove('on'); $('#game').classList.add('on');
   const gr=$('#game').getBoundingClientRect(); const W=gr.width,H=gr.height;
   G={t:25,s:0,x:W/2,items:[],last:NOW(),sp:.4,run:true,W,H,left:gr.left,top:gr.top,combo:0,comboT:0};
   $('#gpet').style.left=G.x+'px'; $('#gS').textContent=0; $('#gT').textContent=25; $('#gB').textContent=S.stats.best||0;
@@ -1589,7 +1664,7 @@ function refresh(){
 
 /* ---------- starter ---------- */
 function starter(){
-  const html=`<div class="sub">처음 한 마리는 무료예요. 나머지 친구들은 쿠키를 모아 만나요.</div><div class="grid">${PET_IDS.filter(id=>id!=='byeol').map(id=>`<div class="card"><img src="i_${id}_happy.png" alt=""><div class="t">${PETS[id].name}</div><div class="d">${PETS[id].desc}</div><button class="pill" data-id="${id}">함께하기</button></div>`).join('')}</div>`;
+  const html=`<div class="sub">처음 한 마리는 무료예요. 나머지 친구들은 쿠키를 모아 만나요.</div><div class="grid">${PET_IDS.filter(id=>id!=='byeol').map(id=>`<div class="card"><img src="i5_${id}.png" alt=""><div class="t">${PETS[id].name}</div><div class="d">${PETS[id].desc}</div><button class="pill" data-id="${id}">함께하기</button></div>`).join('')}</div>`;
   sheet('첫 친구를 골라요 💕',html,()=>{
     $('#sx').style.display='none';
     document.querySelectorAll('.card .pill').forEach(b=>b.onclick=()=>{
@@ -1664,9 +1739,12 @@ if(!S.cur||!S.pets[S.cur]){
   starter();
 } else { start(false); }
 function drawStarterArt(){
-  px=560; py=1010; wrap.style.width='160px'; wrap.style.height='200px';
-  const img=document.createElement('img'); img.src='i_mong_happy.png'; img.style.width='100%'; img.style.height='100%'; img.style.objectFit='contain';
-  petEl.style.backgroundImage='url(i_mong_happy.png)'; petEl.style.backgroundSize='contain';
+  px=560; py=1010; anim={row:3,col:0,mirror:false};
+  loadSheet('mong');
+  if(!paintCell('mong',3,0,false,(PET_BASE_H/SPR.mong.bh)*0.96)){
+    wrap.style.width='104px'; wrap.style.height='104px';
+  }
+  placeAcc();
   wrap.style.transform=`translate3d(${px}px,${py}px,0) translate(-50%,-100%)`;
 }
 
@@ -1685,13 +1763,16 @@ window.MP = {
   S, P, goTo, startTurn, say, addCookies, addHearts, gainXP, spawnTreasure, treasures:()=>treasures,
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
-  setFace(f){ startTurn(f); },
+  setFace(f){ startTurn(f>0?'R':'L'); },
   state(){ return {px,py,vx,vy,face,pose,turn:!!turn,busy,picked,aim:!!aim,feather:!!feather,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur}; },
   openMissions, openAdopt, openDecor, openAttend, openFeed, openPlay, openSettings, doFeed, doPlay,
   throwSnack, startAim, startFeather, toggleSleep, openGame, photo,
   digTreasure, spawnEvent:()=>{evT=0;}, endFeather, layout, setTurnDur:(ms)=>{turnDur=ms;}, getG:()=>G,
   lockCam:(v)=>{camLock=v===undefined?camX:v; if(v===null)camLock=null;},
-  forceFace:(f)=>{face=f; turn=null; flipEl.style.transform=`scaleX(${f})`;},
+  forceFace:(f)=>{ if(turn) turn=null; dir=(f>0?'R':'L'); face=f; anim={row:3,col:0,mirror:false}; drawPet(true); },
+  setFaceV5:(to)=>{ turn=null; faceCooldown=0; startTurn(to); },
+  animState:()=>anim,
+  cellSize:()=>({w:parseFloat(wrap.style.width)||0,h:parseFloat(wrap.style.height)||0}),
   adoptAll:()=>{ PET_IDS.forEach(id=>{ if(!S.pets[id]) S.pets[id]=newPet(id); }); save(); },
   setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();}
 };
