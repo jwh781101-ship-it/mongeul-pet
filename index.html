@@ -755,7 +755,7 @@ function chooseFrame(now,dt,walking,speed,p){
   /* v8: 같은 행·같은 방향에서 컷만 바뀔 때 34~72ms 크로스페이드(걷기 부드럽게).
      행이 바뀌면(자세가 달라지면) 두 자세가 겹쳐 보이므로 바로 바꾼다. */
   if(!turn && lastRow>=0 && lastMirror===mirror && row===lastRow && col!==lastFrameCol){
-    startFade(lastRow,lastFrameCol,lastMirror,clamp(520/Math.max(1,gaitHz),34,72));
+    startFade(lastRow,lastFrameCol,lastMirror,clamp(1000/(Math.max(1,gaitHz)*4)*0.45,26,60));
   }
   lastFrameCol=col; lastRow=row; lastMirror=mirror;
   anim={row,col,mirror};
