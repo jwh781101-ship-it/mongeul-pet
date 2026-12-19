@@ -78,18 +78,18 @@ def compose_02(rep, out_path):
     """라이브 친구들 탭: 상단(친구들 · 25/25) + 하단(신규 7종 카드 · 보유 상태)."""
     top = Image.open(os.path.join(LOCAL, 'live_friends_top.png')).convert('RGB')
     bot = Image.open(os.path.join(LOCAL, 'live_friends_bottom.png')).convert('RGB')
-    W, H = 850, 1170
+    W, H = 900, 1210
     im = Image.new('RGB', (W, H), (26, 24, 28))
     d = ImageDraw.Draw(im)
     Q.text(d, (26, 14), '몽글펫 v23 라이브 — 친구들 탭 (390×844 · 도감 25종 · 신규 7종 카드)', 23, (255, 224, 120), True)
     Q.text(d, (26, 50), '왼쪽: 친구들 탭 상단(모은 친구 25/25 · 내 쿠키 3,200) · 오른쪽: 아래로 스크롤한 신규 7종 카드(전부 보유 · 만나러 가기)', 14, (185, 180, 172))
     im.paste(top.resize((390, 844), Image.LANCZOS), (26, 82))
-    im.paste(bot.resize((390, 844), Image.LANCZOS), (432, 82))
+    im.paste(bot.resize((390, 844), Image.LANCZOS), (470, 82))
     fr = rep.get('friends', {})
     yy = 82 + 844 + 12
     price_txt = ' · '.join('%s %d' % (Q.EXPECT_NAME[p], Q.EXPECT_PRICE[p]) for p in NEW)
-    Q.text(d, (26, yy), '친구들 탭 썸네일: %d장 로드 · 깨짐 %d · 신규 7종 입양가: %s' % (fr.get('n', 0), len(fr.get('broken', [])), price_txt), 14, (200, 225, 195))
-    yy += 26
+    Q.text(d, (26, yy), '친구들 탭 썸네일: %d장 로드 · 깨짐 %d · 신규 7종 입양가: %s' % (fr.get('n', 0), len(fr.get('broken', [])), price_txt), 13, (200, 225, 195))
+    yy += 30
     x = 26
     for pid in NEW:
         th = Image.open(os.path.join(ROOT, 'i5_%s.png' % pid)).convert('RGBA')
