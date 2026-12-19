@@ -214,5 +214,89 @@
   ],
   "run": 1,
   "k": "v5"
+ },
+ "boston": {
+  "cw": 408,
+  "ch": 394,
+  "bh": 330,
+  "sheet": "spr_boston.png",
+  "acc": [
+   0.5662,
+   0.0888
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "dachshund": {
+  "cw": 514,
+  "ch": 394,
+  "bh": 330,
+  "sheet": "spr_dachshund.png",
+  "acc": [
+   0.6547,
+   0.0939
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "husky": {
+  "cw": 434,
+  "ch": 392,
+  "bh": 330,
+  "sheet": "spr_husky.png",
+  "acc": [
+   0.553,
+   0.0842
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "chihuahua": {
+  "cw": 430,
+  "ch": 386,
+  "bh": 330,
+  "sheet": "spr_chihuahua.png",
+  "acc": [
+   0.5605,
+   0.0907
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "angora": {
+  "cw": 462,
+  "ch": 390,
+  "bh": 330,
+  "sheet": "spr_angora.png",
+  "acc": [
+   0.4935,
+   0.0744
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "munchkin": {
+  "cw": 520,
+  "ch": 388,
+  "bh": 330,
+  "sheet": "spr_munchkin.png",
+  "acc": [
+   0.5971,
+   0.1031
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "ragdoll": {
+  "cw": 446,
+  "ch": 390,
+  "bh": 330,
+  "sheet": "spr_ragdoll.png",
+  "acc": [
+   0.5011,
+   0.0897
+  ],
+  "run": 1,
+  "k": "v5"
  }
 }

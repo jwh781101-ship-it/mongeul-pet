@@ -26,7 +26,7 @@ ROOT = os.path.dirname(HERE)
 html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 spr = json.load(open(os.path.join(ROOT, 'spr.json'), encoding='utf-8'))
 
-IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol", "goldi", "foldi", "ppiyak", "maltese", "shiba", "corgi", "rusblue", "siamese", "pigcat"]
+IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol", "goldi", "foldi", "ppiyak", "maltese", "shiba", "corgi", "rusblue", "siamese", "pigcat", "boston", "dachshund", "husky", "chihuahua", "angora", "munchkin", "ragdoll"]
 RING_DEG = [0, 45, 90, 135, 180, 225, 270, 315]
 DIRS = [
     ('right', (160, 0), 0), ('down-right', (110, 110), 1), ('down', (0, 160), 2),
