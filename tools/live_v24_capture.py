@@ -99,7 +99,7 @@ def compose_02(rep, out_path):
         tile.paste(r, ((110 - r.width) // 2, (110 - r.height) // 2), r)
         im.paste(tile, (x, yy))
         Q.text(d, (x, yy + 114), Q.EXPECT_NAME[pid], 15, (255, 224, 120), True)
-        Q.text(d, (x, yy + 136), '%s · %d쿠키' % (pid, Q.EXPECT_PRICE[pid]), 12, (180, 200, 230))
+        Q.text(d, (x, yy + 136), '%s · %d' % (pid, Q.EXPECT_PRICE[pid]), 11, (180, 200, 230))
         x += 120
     Q.text(d, (26, H - 26), '라이브 %s · sw mongeul-v24 · 콘솔 에러 %d · 해시 일치 %s' % (URL, len(logs), all(v['same'] for v in rep.get('hashes', {}).values())), 13, (175, 200, 175))
     im.save(out_path)
@@ -149,7 +149,7 @@ def main():
         # ---- ① SW 설치·캐시 확인용 첫 로드
         ctx = Q.new_ctx(b, seed)
         pg = ctx.new_page()
-        pg.on('console', lambda m: logs.append('[%s] %s' % (m.type, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: logs.append('[%s] %s @ %s' % (m.type, m.text, (m.location or {}).get('url', ''))) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: logs.append('[pageerror] %s' % e))
         pg.goto(URL, wait_until='load')
         pg.wait_for_timeout(2500)
@@ -175,7 +175,7 @@ def main():
         # ---- ② 새 컨텍스트에서 v23 저장 기기 → v24 자동 해금·토스트 1회 수집
         ctx = Q.new_ctx(b, seed)
         pg = ctx.new_page()
-        pg.on('console', lambda m: logs.append('[%s] %s' % (m.type, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: logs.append('[%s] %s @ %s' % (m.type, m.text, (m.location or {}).get('url', ''))) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: logs.append('[pageerror] %s' % e))
         pg.goto(URL, wait_until='load')
         toasts = Q.collect_toasts(pg, 3600)
