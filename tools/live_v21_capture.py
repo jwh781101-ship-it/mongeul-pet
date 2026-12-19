@@ -77,39 +77,33 @@ def check_assets():
 
 
 def compose_02(rep, out_path):
-    """라이브 친구들 탭: 상단(친구들 · 모은 친구 18/18) + 하단(신규 6종 카드)."""
+    """라이브 친구들 탭: 상단(친구들 · 도감 18/18) + 하단(신규 6종 카드 · 가격)."""
     top = Image.open(os.path.join(LOCAL, 'live_friends_top.png')).convert('RGB')
     bot = Image.open(os.path.join(LOCAL, 'live_friends_bottom.png')).convert('RGB')
-    W, H = 840, 1740
+    W, H = 850, 1170
     im = Image.new('RGB', (W, H), (26, 24, 28))
     d = ImageDraw.Draw(im)
-    Q.text(d, (26, 16), '몽글펫 v21 라이브 — 친구들 탭 (390×844 · 총 18종 · 신규 6종 카드)', 24, (255, 224, 120), True)
-    Q.text(d, (26, 52), '왼쪽: 상단(모은 친구 18/18) · 가운데: 아래로 스크롤한 신규 6종 카드(말티·시바·코기·루시·샤미·돼냥이) · 오른쪽: 썸네일 로드 상태', 15, (185, 180, 172))
-    im.paste(top.resize((390, 844), Image.LANCZOS), (30, 90))
-    im.paste(bot.resize((390, 844), Image.LANCZOS), (430, 90))
+    Q.text(d, (26, 14), '몽글펫 v21 라이브 — 친구들 탭 (390×844 · 도감 18종 · 신규 6종 카드)', 23, (255, 224, 120), True)
+    Q.text(d, (26, 50), '왼쪽: 친구들 탭 상단(모은 친구 1/18 · 도감 18종) · 가운데: 아래로 스크롤한 신규 6종 카드(미보유 가격 표시)', 14, (185, 180, 172))
+    im.paste(top.resize((390, 844), Image.LANCZOS), (26, 82))
+    im.paste(bot.resize((390, 844), Image.LANCZOS), (432, 82))
     fr = rep.get('friends', {})
-    y = 90
-    for pid in NEW:
-        Q.text(d, (30, y), '', 12)
-        y += 0
-    # right inset info
-    info = ['친구들 탭 썸네일: %d장 로드 · 깨짐 %d' % (fr.get('n', 0), len(fr.get('broken', []))),
-            '신규 6종 카드 미리보기:']
-    yy = 90 + 850 + 10
-    for i, ln in enumerate(info):
-        Q.text(d, (30, yy), ln, 16, (200, 225, 195)); yy += 24
-    x = 30
+    yy = 82 + 844 + 12
+    price_txt = ' · '.join('%s %d' % (Q.EXPECT_NAME[p], Q.EXPECT_PRICE[p]) for p in NEW)
+    Q.text(d, (26, yy), '친구들 탭 썸네일: %d장 로드 · 깨짐 %d · 신규 6종 가격(쿠키): %s' % (fr.get('n', 0), len(fr.get('broken', [])), price_txt), 14, (200, 225, 195))
+    yy += 26
+    x = 26
     for pid in NEW:
         th = Image.open(os.path.join(ROOT, 'i5_%s.png' % pid)).convert('RGBA')
-        tile = Image.new('RGB', (120, 130), (255, 250, 242))
-        sc = min(112 / th.width, 122 / th.height)
+        tile = Image.new('RGB', (110, 110), (255, 250, 242))
+        sc = min(102 / th.width, 102 / th.height)
         r = th.resize((int(th.width * sc), int(th.height * sc)), Image.LANCZOS)
-        tile.paste(r, ((120 - r.width) // 2, (130 - r.height) // 2), r)
+        tile.paste(r, ((110 - r.width) // 2, (110 - r.height) // 2), r)
         im.paste(tile, (x, yy))
-        Q.text(d, (x, yy + 134), Q.EXPECT_NAME[pid], 15, (255, 224, 120), True)
-        Q.text(d, (x, yy + 156), '%s · 🍪%d' % (pid, Q.EXPECT_PRICE[pid]), 12, (180, 200, 230))
-        x += 130
-    Q.text(d, (30, 90 + 844 + 20), '라이브 %s · sw mongeul-v21 · 콘솔 에러 %d · 해시 일치 %s' % (URL, len(logs), all(v['same'] for v in rep.get('hashes', {}).values())), 14, (175, 200, 175))
+        Q.text(d, (x, yy + 114), Q.EXPECT_NAME[pid], 15, (255, 224, 120), True)
+        Q.text(d, (x, yy + 136), '%s · %d쿠키' % (pid, Q.EXPECT_PRICE[pid]), 12, (180, 200, 230))
+        x += 120
+    Q.text(d, (26, H - 26), '라이브 %s · sw mongeul-v21 · 콘솔 에러 %d · 해시 일치 %s' % (URL, len(logs), all(v['same'] for v in rep.get('hashes', {}).values())), 13, (175, 200, 175))
     im.save(out_path)
     print('saved', out_path, im.size)
 
@@ -125,14 +119,14 @@ def compose_04(rep, out_path):
         r, c = i // 3, i % 3
         x = 26 + c * 418
         y = 92 + r * 700
-        shot = Image.open(os.path.join(LOCAL, 'glass_%s.png' % pid)).convert('RGB')
+        shot = Image.open(os.path.join(LOCAL, 'live_glass_%s.png' % pid)).convert('RGB')
         # 아래쪽 얼굴 클로즈업 중심으로 잘라 390×620
         crop = shot.crop((0, 520, 780, 1688)).resize((390, 584), Image.LANCZOS)
         im.paste(crop, (x, y))
         gi = rep.get('glass', {}).get(pid, {})
         Q.text(d, (x, y + 592), '%s (%s)' % (Q.EXPECT_NAME[pid], pid), 18, (255, 224, 120), True)
         Q.text(d, (x, y + 616), 'src %s · naturalWidth %s · on %s' % (gi.get('src'), gi.get('nw'), gi.get('on')), 13, (200, 225, 195))
-        Q.text(d, (x, y + 636), 'sizeScale %.2f · 🍪 %d' % (EXPECT_SCALE[pid], Q.EXPECT_PRICE[pid]), 13, (190, 200, 220))
+        Q.text(d, (x, y + 636), 'sizeScale %.2f · %d쿠키' % (EXPECT_SCALE[pid], Q.EXPECT_PRICE[pid]), 13, (190, 200, 220))
     im.save(out_path)
     print('saved', out_path, im.size)
 
@@ -165,11 +159,11 @@ def main():
         if pg.evaluate("!window.MP || !MP.P()"):
             pg.evaluate("()=>{const b=document.querySelector('#sheet .card .pill[data-id]'); if(b) b.click();}")
             pg.wait_for_timeout(1200)
-        sw = pg.evaluate("async()=>{ const ks=await caches.keys(); const c=await caches.open('mongeul-v21'); const r=await c.keys(); const h=await (await fetch('index.html',{cache:'no-store'})).text(); return {keys:ks, cached:r.length, pbh:(h.match(/const PET_BASE_H = (\\\\d+)/)||[])[1], v21:h.includes('(v21)'), pets18:['maltese','shiba','corgi','rusblue','siamese','pigcat'].every(id=>h.includes(id+\":{name:'\"))}; }")
+        sw = pg.evaluate("async()=>{ const ks=await caches.keys(); const c=await caches.open('mongeul-v21'); const r=await c.keys(); const h=await (await fetch('index.html',{cache:'no-store'})).text(); return {keys:ks, cached:r.length, pbh78:h.includes('const PET_BASE_H = 78;'), v21:h.includes('(v21)'), pets18:['maltese','shiba','corgi','rusblue','siamese','pigcat'].every(id=>h.includes(id+\":{name:'\"))}; }")
         rep['sw'] = sw
         if 'mongeul-v21' not in sw['keys']:
             fail.append('서비스워커 캐시 mongeul-v21 없음: %s' % sw['keys'])
-        if str(sw.get('pbh')) != '78' or not sw.get('v21') or not sw.get('pets18'):
+        if not sw.get('pbh78') or not sw.get('v21') or not sw.get('pets18'):
             fail.append('라이브 index 값 이상: %s' % sw)
         print('SW:', sw)
 

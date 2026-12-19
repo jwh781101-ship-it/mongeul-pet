@@ -337,7 +337,7 @@ def compose_01(meta, out_path):
         cw, ch = S['cw'], S['ch']
         text(d, (34, y + 40), EXPECT_NAME[pid], 26, (255, 224, 120), True)
         text(d, (34, y + 78), '%s · %s' % (pid, '강아지' if pid in ('maltese', 'shiba', 'corgi') else '고양이'), 15, (190, 210, 235))
-        text(d, (34, y + 104), '🍪 %d · sizeScale %.2f' % (EXPECT_PRICE[pid], EXPECT_SCALE[pid]), 15, (200, 225, 195))
+        text(d, (34, y + 104), '%d쿠키 · sizeScale %.2f' % (EXPECT_PRICE[pid], EXPECT_SCALE[pid]), 15, (200, 225, 195))
         for (cx, w), (lab, r, c, _) in zip(xs, cols):
             if r is not None:
                 cell = sheet.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch))
