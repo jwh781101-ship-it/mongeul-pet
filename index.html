@@ -532,7 +532,25 @@ const PETS = {
     taps:['냥!','숏다리 봤어?','또 불러 줘!']},
   ragdoll:{name:'랙돌',kind:'고양이',price:140,toy:'💎',accent:'#cfe0ff',sizeScale:1.02,desc:'크림빛 몸에 사파이어 눈, 복슬복슬 긴 꼬리가 사랑스러운 랙돌',
     lines:['사파이어처럼 맑은 내 눈, 예쁘지?','안아 주면 목에 찰싹 안겨!','복슬복슬 긴 꼬리는 내 자랑이야.','새침한 건 부끄러워서 그런 거야.','크림빛 털은 햇살 받으면 더 포근해.','같이 포근하게 낮잠 잘래?'],
-    taps:['냥…','꼬리 만져도 돼.','한 번 더 안아 줘!']}
+    taps:['냥…','꼬리 만져도 돼.','한 번 더 안아 줘!']},
+  monkey:{name:'몽키',kind:'원숭이',price:130,toy:'🍌',accent:'#f3d7b0',sizeScale:0.95,desc:'장난기 가득한 활짝 미소의 꼬리 부자 원숭이',
+    lines:['안녕! 나랑 놀자, 꼬리로 그네도 태워 줄게!','원숭이는 뭐든지 궁금해! 저기 저것도 한번 만져 볼래?','바나나 냄새가 나면 내가 제일 먼저 달려와!','꼬리를 볼까? 또르르 예쁘게 말렸지!','높은 데도 겁이 안 나! 내가 이끌어 줄게!','네가 웃으면 나도 따라 활짝 웃어! 히히!'],
+    taps:['히히!','꼬리 잡지 마~','한 번 더 놀자!']},
+  glider:{name:'슈가',kind:'하늘다람쥐',price:150,toy:'🥜',accent:'#b9b2c9',sizeScale:0.78,desc:'아주 작고 몽실몽실, 큰 까만 눈의 하늘다람쥐',
+    lines:['나는 밤이 되면 슈우웅 날아다녀!','작아도 마음은 커다란 하늘다람쥐야!','이 큰 까만 눈, 내가 제일 예쁘지?','꼬리로 몸을 폭 감고 자는 게 제일 좋아!','손바닥에 올라와도 될까? 아주 가벼울 거야!','반짝반짝, 네가 좋아서 눈이 더 커졌어!'],
+    taps:['슈우웅!','폭신폭신!','한 번 더 안아 줘!']},
+  chameleon:{name:'카멜',kind:'카멜레온',price:140,toy:'🍃',accent:'#c8f0c0',sizeScale:0.85,desc:'또르르 말린 꼬리와 크고 동그란 눈의 카멜레온',
+    lines:['내 꼬리, 또르르 말린 거 봤어? 예쁘지!','초록색이 변해도 나는 항상 너 편이야!','눈을 하나씩 따로 움직일 수 있어! 신기하지?','천천히, 한 걸음씩 가는 게 내 매력이야!','햇살 아래에서 몸이 반짝반짝 민트빛이 돼!','네 마음 색도 내가 알아맞힐 수 있을 것 같아!'],
+    taps:['또르르!','초록초록!','한 번 더 만져 줘!']},
+  macaw:{name:'루비',kind:'앵무새',price:180,toy:'🌺',accent:'#ffd0c8',sizeScale:0.92,desc:'빨강·노랑·파랑 깃털이 화려한 사랑스러운 앵무새',
+    lines:['루비처럼 빨간 내 깃털, 멋지지?','날개를 펼치면 파랑이 반짝반짝!','안녕! 오늘 기분이 좋아? 내가 불러 줄게!','통통한 내 몸, 관심 좀 주지 않을래?','노랗고 파란 날개는 내 자랑이야!','네 옆에 앉으면 방이 환하게 빛날 거야!'],
+    taps:['루비!','날개 봐 봐!','한 번 더 안아 줘!']},
+  dolphin_blue:{name:'파랑',kind:'돌고래',price:160,toy:'🫧',accent:'#bfe6ff',sizeScale:1.04,desc:'반짝이는 하늘빛 몸으로 둥실둥실 떠다니는 돌고래',
+    lines:['반짝반짝 하늘빛 파란 나, 예쁘지?','둥실둥실~ 나는 바닥 위를 떠다녀!','하얀 배를 보여 줄까? 필수야!','물결처럼 부드럽게, 네 곁으로 갈게!','스윽— 미소 지으면 기분이 좋아져!','높이 점프 한 번 보여 줄까? 준비됐지!'],
+    taps:['파랑!','둥실둥실!','한 번 더 불러 줘!']},
+  dolphin_pink:{name:'핑키',kind:'돌고래',price:160,toy:'🍓',accent:'#ffc9de',sizeScale:1.04,desc:'딸기우유처럼 사랑스러운 핑크빛 돌고래',
+    lines:['딸기우유처럼 폭신한 핑크빛 내 몸, 사랑스럽지?','둥실둥실~ 나는 꿈처럼 떠다녀!','크림처럼 하얀 내 배, 만져 볼래?','반짝이는 내 눈에 네가 비쳐!','부드럽게 웃으면 온 세상이 포근해져!','내 곁에 있으면 하루가 달콤해질 거야!'],
+    taps:['핑키!','딸기우유!','한 번 더 안아 줘!']}
 };
 const PET_IDS = Object.keys(PETS);
 /* v22: 전체 해금 패치 대상 목록 — PETS에 새 친구를 추가(v23·v24…)하면 ALL_PET_IDS에도 자동으로 들어와 그대로 재사용할 수 있다. */
@@ -662,6 +680,22 @@ try{
     v23Unlock = true;
   }
 }catch(e){}
+/* v24: 헬로펫 3차(마지막) 특수동물 6종(몽키·슈가·카멜·루비·파랑·핑키) 추가 — 기존 저장 데이터가 있는 기기에 1회,
+   ALL_PET_IDS(현재 31종) 전부를 함께하는 상태로 만들고 신규 6종도 즉시 보유 처리한다.
+   기존 펫의 이름·레벨·경험치·호감도·배고픔·기록·방 설정과 쿠키 잔액은 그대로 보존(쿠키는 건드리지 않음). v16·v22·v23 플래그 유지.
+   완료 플래그 localStorage 'mongeul_unlock_all_v24' = '1' — 새로고침해도 중복 실행되지 않는다.
+   저장 데이터가 아직 없는 기기에서는 첫 친구를 고른 뒤 다음 로드 때 같은 패치가 적용된다(플래그는 실제 해금한 뒤에만 기록). */
+let v24Unlock = false;
+try{
+  if(!localStorage.getItem('mongeul_unlock_all_v24') && hadSave){
+    for(const id of ALL_PET_IDS){
+      if(!S.pets[id]) S.pets[id] = newPet(id);
+    }
+    localStorage.setItem('mongeul_v1', JSON.stringify(S));
+    localStorage.setItem('mongeul_unlock_all_v24', '1');
+    v24Unlock = true;
+  }
+}catch(e){}
 let saveT=0;
 function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('mongeul_v1', JSON.stringify(S)); }catch(e){} }, 140); }
 function newPetBase(id){ return {id,name:PETS[id].name,hunger:80,fun:80,energy:90,xp:0,lv:1,sleeping:false,t:Date.now(),bond:0,born:Date.now(),stage:0}; }
@@ -713,6 +747,7 @@ let Z=1, vw=390, vh=844, camX=0, camGoalX=0, panUntil=0;
 let px=560, py=1010, vx=0, vy=0, pose='happy', curArt='';
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
 let walkPhase=0, walkStep=0, idleT=0, blinkT=0, lastSc=0, walkSec=0, gaitHz=1.6, lastStepAt=0;
+let floatPx=0;   // v24: 돌고래(파랑·핑키) 둥실둥실 높이 — QA용 state().float
 let lastT=NOW(), camT=0;
 const toWorld=(cx,cy)=>{ const r=room.getBoundingClientRect(); return [(cx-r.left)/Z+camX, (cy-r.top)/Z]; };
 const toScreen=(wx,wy)=>{ const r=room.getBoundingClientRect(); return [(wx-camX)*Z, wy*Z]; };
@@ -1522,7 +1557,20 @@ function updateMotion(now,dt){
     gaitSwayPx = Math.sin(cc)*bh*0.046*hk;           // 좌우 뒤뚱 스웨이
     chickWaddleTilt = Math.sin(cc)*5.4*hk;           // 뒤뚱 기울기 ±5.4°
   }
-  const swayPx = gaitSwayPx + lifeSway + rig.sway;
+  /* v24: 돌고래(파랑·핑키) — 물결/구름 느낌으로 바닥 위를 둥실둥실 떠다니는 연출(살짝 바운스) */
+  let floatLift = 0, floatSway = 0, floatTilt = 0;
+  if(p.id==='dolphin_blue' || p.id==='dolphin_pink'){
+    const cc = walkPhase*Math.PI*2;
+    const wave = Math.sin(tSec*Math.PI*2/2.3 + 0.4);
+    const hoverK = p.picked ? 0.35 : 1;
+    const hover = (p.sleeping ? 0.040 : 0.085) + (p.sleeping ? 0 : 0.048*(0.5+0.5*wave));
+    floatLift = bh*hover*hoverK;
+    if(walking && !picked) floatLift += (0.5-0.5*Math.cos(cc*2))*bh*0.040*wWalk*walkK;   // 걸어 다닐 때 물결처럼 살짝 더 통통
+    floatSway = Math.sin(tSec*1.7+0.6)*bh*0.018*hoverK*(1-0.35*wWalk);
+    floatTilt = (Math.sin(tSec*1.4)*1.5*(1-0.5*wWalk) + (walking? Math.sin(cc)*2.4*wWalk : 0))*hoverK;
+    floatPx = floatLift;
+  } else floatPx = 0;
+  const swayPx = gaitSwayPx + lifeSway + rig.sway + floatSway;
 
   /* 기울기: 속도 관성 + 가속도 + 회전 원심 + 보행 스웨이 — v13: 걷기 합계를 ±2.4° 이내로 묶는다 */
   const ax=(vx-prevVx)/Math.max(dt,1e-3);
@@ -1532,7 +1580,7 @@ function updateMotion(now,dt){
   const accLean = clamp(ax/(1600*SIZE),-1,1)*0.55*wWalk;
   const turnBank = -clamp(angV/4.2,-1,1)*0.8*wWalk;
   const walkTilt = clamp(velLean + accLean + turnBank + gaitTilt*wWalk, -2.4, 2.4);
-  let tilt = walkTilt + chickWaddleTilt + lifeTilt + rig.tilt;
+  let tilt = walkTilt + chickWaddleTilt + lifeTilt + rig.tilt + floatTilt;
   if(picked) tilt = clamp(vx/40,-12,12) + rig.tilt;
   if(p.sleeping) tilt += -6*wSleep;
 
@@ -1541,11 +1589,11 @@ function updateMotion(now,dt){
   sy += clamp(-vy/(2600*SIZE),-0.004,0.004)*wWalk;    // v13: 위/아래 이동 미세 원근만(±0.4%)
   sy = clamp(sy, 0.72, 1.34);
   const sx = picked ? 1-(sy-1)*0.5 : 1-(sy-1)*0.72;
-  const liftPx = gaitLift + rig.lift + rig.jumpLift;
+  const liftPx = gaitLift + rig.lift + rig.jumpLift + floatLift;
   motionEl.style.transform = `translate(${swayPx.toFixed(2)}px,${(-liftPx).toFixed(2)}px) rotate(${(tilt+rig.spin).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
   /* 발밑 그림자 (v13) — 바닥에 붙은 발을 따라 매끄럽게: 속도에 맞춰 넓어지고, 좌우 스웨이를 살짝 늦게 따라온다 */
-  const airSrc = clamp((Math.max(0,rig.jumpLift)+Math.max(0,gaitLift)+Math.max(0,rig.lift))/(30*SIZE), 0, 1);
+  const airSrc = clamp((Math.max(0,rig.jumpLift)+Math.max(0,gaitLift)+Math.max(0,rig.lift)+Math.max(0,floatLift))/(30*SIZE), 0, 1);
   const shW = 0.70 + 0.20*clamp(speed/(330*SIZE),0,1)*wWalk - 0.32*airSrc - 0.16*rig.shadow;
   const shX = clamp(-vx*0.015,-9,9) + gaitSway*bh*0.005*walkK*wWalk;
   shadowEl.style.width = Math.round(bh*Math.max(0.3,shW))+'px';
@@ -1974,7 +2022,7 @@ function preloadPet(id){ loadSheet(id); }
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
    그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
 const thumbImg={};
-const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[178,214],maltese:[189,217],shiba:[161,212],corgi:[151,210],rusblue:[149,212],siamese:[167,213],pigcat:[206,213],boston:[130,213],dachshund:[181,212],husky:[153,213],chihuahua:[162,208],angora:[166,215],munchkin:[179,207],ragdoll:[185,211]};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[178,214],maltese:[189,217],shiba:[161,212],corgi:[151,210],rusblue:[149,212],siamese:[167,213],pigcat:[206,213],boston:[130,213],dachshund:[181,212],husky:[153,213],chihuahua:[162,208],angora:[166,215],munchkin:[179,207],ragdoll:[185,211],monkey:[192,215],glider:[213,202],chameleon:[181,214],macaw:[163,217],dolphin_blue:[155,217],dolphin_pink:[150,217]};
 function preloadThumbs(){
   for(const id of PET_IDS){
     if(thumbImg[id]) continue;
@@ -2089,7 +2137,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v23) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v24) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2344,11 +2392,12 @@ document.addEventListener('visibilitychange',()=>{
     greetReturn();
   }
   scheduleEvent();
-  /* 토스트는 하나씩 차례로: (v16 쿠키 500 선물) → (v22 전 친구 18종 해금) → (v23 새 친구 7종 해금) → (출석 안내) */
+  /* 토스트는 하나씩 차례로: (v16 쿠키 500 선물) → (v22 전 친구 18종 해금) → (v23 새 친구 7종 해금) → (v24 마지막 특수동물 6종 해금) → (출석 안내) */
   let toastAt = 550;
   if(v16Gift){ setTimeout(()=>{ toast('🎁 쿠키 500개 선물이 도착했어요!'); sndCoin(); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
   if(v22Unlock){ setTimeout(()=>{ toast(`🎁 모든 친구 ${ALL_PET_IDS.length}종을 바로 만나볼 수 있어요!`); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
   if(v23Unlock){ setTimeout(()=>{ toast(`🎁 새 친구 7종이 모두 찾아왔어요! (총 ${ALL_PET_IDS.length}종)`); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
+  if(v24Unlock){ setTimeout(()=>{ toast(`🎉 마지막 특수동물 6종까지 합류! 총 ${ALL_PET_IDS.length}종 완성!`); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
   setTimeout(()=>{ if(canAttend()) toast('오늘 출석 선물이 기다려요 🎁'); }, Math.max(toastAt, 1400));
 }
 function greetReturn(){
@@ -2414,7 +2463,7 @@ window.MP = {
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
   setFace(f){ resetAngle(f>=0?0:Math.PI); },
-  state(){ return {px,py,vx,vy,pose,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},vis:+visAngle.toFixed(3),ring:ringIdx,ringCell:RING[ringIdx],tgtAngle:+(Math.hypot(vx,vy)>2?Math.atan2(vy,vx):visAngle).toFixed(3),spin:ringSpin,upMirror:anim.mirror,fadeDur,fadeAge:fadeDur?Math.round(NOW()-fadeT0):null,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)},size:+SIZE.toFixed(4),sizeScale:sizeScaleOf(S.cur),petH:PET_BASE_H*sizeScaleOf(S.cur)}; },
+  state(){ return {px,py,vx,vy,pose,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},vis:+visAngle.toFixed(3),ring:ringIdx,ringCell:RING[ringIdx],tgtAngle:+(Math.hypot(vx,vy)>2?Math.atan2(vy,vx):visAngle).toFixed(3),spin:ringSpin,upMirror:anim.mirror,fadeDur,fadeAge:fadeDur?Math.round(NOW()-fadeT0):null,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)},size:+SIZE.toFixed(4),sizeScale:sizeScaleOf(S.cur),petH:PET_BASE_H*sizeScaleOf(S.cur),float:+floatPx.toFixed(1)}; },
   /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
   probe(ms=1200,step=70){
     const out=[]; const t0=NOW();

@@ -298,5 +298,77 @@
   ],
   "run": 1,
   "k": "v5"
+ },
+ "monkey": {
+  "cw": 398,
+  "ch": 386,
+  "bh": 330,
+  "sheet": "spr_monkey.png",
+  "acc": [
+   0.5666,
+   0.0648
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "glider": {
+  "cw": 602,
+  "ch": 388,
+  "bh": 330,
+  "sheet": "spr_glider.png",
+  "acc": [
+   0.6478,
+   0.1211
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "chameleon": {
+  "cw": 402,
+  "ch": 386,
+  "bh": 330,
+  "sheet": "spr_chameleon.png",
+  "acc": [
+   0.5983,
+   0.0674
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "macaw": {
+  "cw": 472,
+  "ch": 386,
+  "bh": 330,
+  "sheet": "spr_macaw.png",
+  "acc": [
+   0.5805,
+   0.057
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "dolphin_blue": {
+  "cw": 576,
+  "ch": 390,
+  "bh": 330,
+  "sheet": "spr_dolphin_blue.png",
+  "acc": [
+   0.5712,
+   0.0667
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "dolphin_pink": {
+  "cw": 684,
+  "ch": 420,
+  "bh": 330,
+  "sheet": "spr_dolphin_pink.png",
+  "acc": [
+   0.5592,
+   0.1333
+  ],
+  "run": 1,
+  "k": "v5"
  }
 }
