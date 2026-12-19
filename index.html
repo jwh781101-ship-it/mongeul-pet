@@ -514,6 +514,8 @@ const PETS = {
     taps:['냠!','배 만지지 마~','흐아암…']}
 };
 const PET_IDS = Object.keys(PETS);
+/* v22: 전체 해금 패치 대상 목록 — PETS에 새 친구를 추가(v23·v24…)하면 ALL_PET_IDS에도 자동으로 들어와 그대로 재사용할 수 있다. */
+const ALL_PET_IDS = PET_IDS.slice();
 const WALLS=[
  {id:'peach',n:'홀리 크리스마스',c:0,css:"url('room_v15/holly.svg') 0 0/112px 92px,#fbf0d9"},
  {id:'mint',n:'민트',c:10,css:'radial-gradient(#fff9 3px,transparent 4px) 0 0/26px 26px,#c9f0dc'},
@@ -604,6 +606,23 @@ try{
       v16Gift = true;
     }
     localStorage.setItem('mongeul_gift_v16_500', String(Date.now()));
+  }
+}catch(e){}
+/* v22: 기존 사용자 전 캐릭터 일괄 해금 패치 — 저장 데이터(mongeul_v1)가 이미 있는 기기에 1회,
+   ALL_PET_IDS(현재 18종) 전부를 함께하는 상태로 만들고 쿠키는 5,000 미만일 때만 5,000으로 올린다(기존 잔액은 절대 줄이지 않음).
+   이미 있는 친구의 레벨·경험치·호감도·배고픔·기록·방 설정은 건드리지 않는다(S.pets[id]가 없을 때만 새로 만든다).
+   완료 플래그 localStorage 'mongeul_unlock_all_v22' = '1' — 새로고침해도 중복 실행되지 않는다.
+   저장 데이터가 아직 없는 기기에서는 첫 친구를 고른 뒤 다음 로드 때 같은 패치가 적용된다(플래그는 실제 해금한 뒤에만 기록). */
+let v22Unlock = false;
+try{
+  if(!localStorage.getItem('mongeul_unlock_all_v22') && hadSave){
+    for(const id of ALL_PET_IDS){
+      if(!S.pets[id]) S.pets[id] = newPet(id);
+    }
+    S.cookies = Math.max(Number(S.cookies)||0, 5000);
+    localStorage.setItem('mongeul_v1', JSON.stringify(S));
+    localStorage.setItem('mongeul_unlock_all_v22', '1');
+    v22Unlock = true;
   }
 }catch(e){}
 let saveT=0;
@@ -2033,7 +2052,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v21) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v22) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2288,8 +2307,11 @@ document.addEventListener('visibilitychange',()=>{
     greetReturn();
   }
   scheduleEvent();
-  if(v16Gift) setTimeout(()=>{ toast('🎁 쿠키 500개 선물이 도착했어요!'); sndCoin(); bump('#cookieChip'); confetti(14); }, 550);
-  setTimeout(()=>{ if(canAttend()) toast('오늘 출석 선물이 기다려요 🎁'); }, v16Gift ? 3200 : 1400);
+  /* 토스트는 하나씩 차례로: (v16 쿠키 500 선물) → (v22 전 친구 18종 해금) → (출석 안내) */
+  let toastAt = 550;
+  if(v16Gift){ setTimeout(()=>{ toast('🎁 쿠키 500개 선물이 도착했어요!'); sndCoin(); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
+  if(v22Unlock){ setTimeout(()=>{ toast(`🎁 모든 친구 ${ALL_PET_IDS.length}종을 바로 만나볼 수 있어요!`); bump('#cookieChip'); confetti(14); }, toastAt); toastAt += 2100; }
+  setTimeout(()=>{ if(canAttend()) toast('오늘 출석 선물이 기다려요 🎁'); }, Math.max(toastAt, 1400));
 }
 function greetReturn(){
   const away=(Date.now()-(S.lastSeen||Date.now()))/1000;

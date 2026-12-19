@@ -1,5 +1,5 @@
 /* 몽글펫 service worker — network first so new versions land quickly */
-const C = 'mongeul-v21';
+const C = 'mongeul-v22';
 const CORE = ['./', './index.html', './spr.js', './vendor/motion.min.js', './fonts/mongeul.woff2', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png',
   './i5_cloud.png', './i5_cheese.png', './i5_bori.png', './i5_mong.png', './i5_mochi.png', './i5_pong.png', './i5_lulu.png', './i5_hodu.png', './i5_byeol.png',
   './i5_goldi.png', './i5_foldi.png', './i5_ppiyak.png', './i5_maltese.png', './i5_shiba.png', './i5_corgi.png', './i5_rusblue.png', './i5_siamese.png', './i5_pigcat.png',
