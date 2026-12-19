@@ -159,7 +159,7 @@ def compose_walk(cap, cutecap):
         x = left_w + i * (tw + pad)
         sheet.paste(tile_from_raw(base64.b64decode(f['url'].split(',', 1)[1]), size=(tw, th), bg=(214, 226, 214)), (x, y))
         d.rectangle([x, y, x + tw - 1, y + th - 1], outline=(150, 190, 160), width=1)
-        lab = (tags['cute'] % f['col']) if f['tag'] == 'cute' else tags[f['tag']]
+        lab = (tags['cute'] % f['col']) if f['tag'] == 'cute' else (tags['sleep'] % f['col'] if f['tag'] == 'sleep' else tags[f['tag']])
         d.text((x + 4, y + th + 2), lab, fill=(235, 235, 235), font=font(13))
         d.text((x + 4, y + th + 19), 'row%d' % f['row'], fill=(200, 230, 210), font=font(13))
     sheet.save(os.path.join(OUT, '03-ppiyak-live-walk.png'))
@@ -278,12 +278,12 @@ def main():
         if not slp or slp[0]['row'] != 3 or slp[0]['col'] != 2:
             fail.append('라이브 삐약 잠 컷 이상: %s' % slp)
 
-        # 방 스크린샷
-        pg.evaluate("()=>{ MP.stopAll(); MP.roamHold(999999); MP.teleport(560,1010); }")
-        pg.wait_for_timeout(500)
+        # 방 스크린샷 (잠 풀고 에너지 채워서 대기 정면 컷으로)
+        pg.evaluate("()=>{ const p=MP.P(); if(p){ p.sleeping=false; p.energy=Math.max(p.energy||0,80); p.hunger=Math.max(p.hunger||0,70); p.fun=Math.max(p.fun||0,70); } MP.stopAll(); MP.roamHold(999999); MP.teleport(560,1010); }")
+        pg.wait_for_timeout(600)
         pg.evaluate("""()=>{ const t=document.querySelector('#toast'); if(t){ t.classList.remove('on'); t.style.display='none'; }
-          document.querySelector('#bubble').classList.remove('on'); }""")
-        pg.wait_for_timeout(200)
+          const bub=document.querySelector('#bubble'); if(bub){ bub.classList.remove('on'); bub.style.display='none'; } }""")
+        pg.wait_for_timeout(2600)
         pg.screenshot(path=os.path.join(OUT, '05-live-room-ppiyak.png'))
         print('saved 05-live-room-ppiyak.png')
 
