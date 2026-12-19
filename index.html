@@ -490,7 +490,8 @@ const PETS = {
   foldi:{name:'폴디',kind:'고양이',price:120,toy:'🐁',accent:'#d9d9e8',sizeScale:0.98,desc:'접힌 귀와 커다란 눈이 매력인 회색 아기 고양이',
     lines:['귀가 접혀 있어도 다 들려.','파란 눈에 네가 비쳐.','조용히 곁에 앉아 있을게.','…방금 간식 소리 났어?','말랑한 발바닥 만져 볼래?','네가 제일 좋아. 살며시 말할게.'],
     taps:['냥…','발바닥 봐!','한 번 더 쓰다듬어 줘.']},
-  ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.72,desc:'동글동글 작고 귀여운 노란 아기 병아리',
+  ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.58,desc:'동글동글 작고 귀여운 노란 아기 병아리',
+    picks:['삐약! 높아!','삐약삐약, 신난다!','여기서 내려줘!'],
     lines:['삐약! 삐약!','나 지금 아주 작고 귀여워.','네 손바닥 위에 올라갈래!','꼬끼오는 아직 멀었어.','작아도 마음은 커.','보송보송한 내 털 만져 볼래?'],
     taps:['삐약!','깃털 보송!','또 불러 줘!']}
 };
@@ -876,7 +877,7 @@ function chooseFrame(now,dt,walking,speed,p){
   } else if(now<cuteUntil){                   // 만져줄 때만: 손흔들기·눈웃음·박수 반복
     col=CUTE_CYCLE[Math.floor((now-cuteStart)/340)%CUTE_CYCLE.length];
   } else {                                    // 가만히 = 기본 정면 앉기 컷(졸림·시무룩 포함)
-    row=3; col = (now < blinkUntil) ? 2 : 0;  // v12: 깜빡임 — 눈 감은 컷(col2)을 100~150ms만 스쳐 보여준다
+    row=3; col = (now < blinkUntil) ? 2 : (typeof chickIdleCol !== 'undefined' ? chickIdleCol : 0);  // v12 깜빡임(col2) · v20 삐약 전용 아이들 컷
   }
   if(col!==lastFrameCol && row===0 && (col===1||col===3)) dust(px,py,1);
   /* v9 회전: 링 칸이 넘어가면 이전 자세 → 새 자세를 88~104ms 겹쳐 그린다(휙 뒤집힘 없음). */
@@ -1245,7 +1246,8 @@ function gaitHzFor(sp){
   /* v14: 보행 주기는 '몸높이당 속도'에 √로 붙는다 — v13 순항(몸높이 108에서 312px/s = 2.89몸높이/초)의 2.6Hz를
      몸높이 54에서도 그대로 지킨다 (속도 156px/s · 몸높이 54 → 2.6Hz, 보폭도 몸높이 비율 그대로) */
   const bh=PET_BASE_H*sizeScaleOf(P()?P().id:S.cur)*depth();
-  return clamp(2.6*Math.sqrt(Math.max(sp,40*SIZE)/(bh*(312/108))), 1.15, 3.0);
+  const chickK=(P()&&P().id==='ppiyak')?1.18:1;   // v20: 병아리는 짧고 빠른 보폭(통통 스킵)
+  return clamp(2.6*chickK*Math.sqrt(Math.max(sp,40*SIZE)/(bh*(312/108))), 1.15, 3.0);
 }
 /* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
 function roamActive(){
@@ -1281,7 +1283,7 @@ function roamMove(dt){
   }
   const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
   if(d<6*SIZE){ vx*=0.3; vy*=0.3; roamRest(); return; }   // 도착 — 남은 속도는 빠르게 지운다(미끄러짐 방지)
-  const base=312*SIZE*depth();   // v15: 현재 펫의 몸높이 배율 기준 순항 속도
+  const base=312*SIZE*depth()*((P()&&P().id==='ppiyak')?1.12:1);   // v15: 몸높이 배율 · v20: 병아리는 종종걸음으로 조금 더 빠르게
   const want=Math.min(base, (d*3.0+26)*SIZE);    // v14: 감속 거리·최소 속도도 몸높이 배율에 맞춤(GIF의 0.4초 감속)
   const sp=Math.hypot(vx,vy);
   if(Math.hypot(px-ROAM_CX, py-ROAM_CY)>620){ roamRest(); return; }   // 러그에서 너무 멀어지면 쉬었다가 새 목표로
@@ -1296,6 +1298,46 @@ function roamMove(dt){
   vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
   if(sp>24) limitSteer(prevAng, ROAM_TURN, dt);   // 실제 선회도 같은 각속도로 묶는다
   px+=vx*dt; py+=vy*dt;
+}
+/* ---------- v20: 삐약(헬로펫 병아리) 전용 아이들 리액션 ----------
+   헬로펫 병아리 리서치: 가만히 있을 때 바닥을 콕콕 쪼거나, 삐약! 하고 날개를 파닥이거나,
+   제자리에서 통통(뿅!) 뛴다. 기존 11종 캐릭터는 이 코드를 타지 않는다(p.id==='ppiyak'만). */
+let chickNext=0, chickAct=null, chickIdleCol=0;
+function chickBeep(){ try{ beep(1520,.045,'sine',.032); beep(1280,.055,'sine',.028,.06); }catch(e){} }
+function chickIdleStop(){ chickAct=null; chickIdleCol=0; }
+function chickIdleTick(now,dt,walking,p){
+  if(!p||p.id!=='ppiyak'){ if(chickAct) chickIdleStop(); return; }
+  if(walking||picked||p.sleeping||now<cuteUntil||busy||mv||glassOn||aim||feather||document.hidden||sheetOpen()||gameOpen()){
+    if(chickAct){ chickIdleStop(); chickNext=Math.max(chickNext, now+1400); }
+    return;
+  }
+  if(chickAct){
+    const t=now-chickAct.t0, ty=chickAct.type;
+    if(ty==='peck'){ chickIdleCol=0; if(t>=920) chickAct=null; }
+    else { chickIdleCol = (t<470) ? 1 : 0; if(t>=540) chickAct=null; }   // 날개 파닥 컷(col1)
+    return;
+  }
+  if(!chickNext) chickNext=now+2400+Math.random()*2200;
+  if(now<chickNext) return;
+  const r=Math.random();
+  if(r<0.36){            // 바닥 콕콕 쪼기 (고개를 두 번 숙임)
+    chickAct={type:'peck',t0:now};
+    rigLater(80, ()=>{ rigClip('sq',-0.075,{stiffness:640,damping:13,mass:.6}); rigClip('tilt',2.8,{stiffness:520,damping:11,mass:.6}); rigClip('lift',-1.6*SIZE,{stiffness:520,damping:15,mass:.6}); });
+    rigLater(300, ()=>{ rigClip('sq',0.03,{stiffness:620,damping:15,mass:.6}); rigClip('tilt',-0.7,{stiffness:520,damping:12,mass:.6}); });
+    rigLater(520, ()=>{ rigClip('sq',-0.066,{stiffness:640,damping:13,mass:.6}); rigClip('tilt',2.3,{stiffness:520,damping:11,mass:.6}); });
+    rigLater(610, ()=>{ if(P()&&P().id==='ppiyak'&&!isWalking) dust(px,py,2); });
+    chickNext=now+4200+Math.random()*3400;
+  } else if(r<0.70){     // 삐약! 하고 날개 파닥
+    chickAct={type:'chirp',t0:now}; chickIdleCol=1;
+    rigHop(10,220); rigLater(250, ()=>{ rigHop(10,220); });
+    say(rnd(['삐약!','삐약삐약!','삐약♪']), 950); chickBeep();
+    chickNext=now+4300+Math.random()*3600;
+  } else {               // 뿅! 제자리 통통 점프
+    chickAct={type:'hop',t0:now}; chickIdleCol=1;
+    rigHop(16,300); rigLater(330, ()=>{ rigHop(13,280); });
+    say(rnd(['뿅!','뿅! 삐약!']), 900); chickBeep();
+    chickNext=now+4300+Math.random()*3600;
+  }
 }
 function updateMotion(now,dt){
   const p=P(); if(!p) return;
@@ -1370,6 +1412,9 @@ function updateMotion(now,dt){
   }
   if(blinkAgainAt && now>=blinkAgainAt){ blinkAgainAt=0; blinkUntil=now+95; blinkNext=now+2300+Math.random()*3600; }
 
+  /* v20: 삐약(헬로펫 병아리) 전용 아이들 리액션 — 바닥 콕콕 쪼기 · 삐약! · 뿅! */
+  chickIdleTick(now, dt, walking, p);
+
   /* 애교 박자: 컷이 바뀔 때마다(Motion 스프링) 통통 */
   if(now<cuteUntil && !walking && !picked && !p.sleeping){
     const ci = CUTE_CYCLE[Math.floor((now-cuteStart)/340)%CUTE_CYCLE.length];
@@ -1389,9 +1434,21 @@ function updateMotion(now,dt){
 
   /* 걷기/달리기 (v13): 과한 통통 튐 제거 — 발은 바닥을 밟고, 무게중심만 2~3px 이하로 아주 미세하게 오르내린다 */
   const bh = parseFloat(wrap.style.height)||120;
-  const gaitLift = (gaitBobN-0.5)*bh*0.017*walkK*wWalk;   // v13: 몸높이의 1.7%(±1%) — v14: 몸높이 54에선 ±0.5px
-  const gaitSq = (gaitBobN-0.5)*0.018*walkK*wWalk;        // v13: ±0.9%(달려도 ±1.2%) — v12의 10.5% 스쿼시에서 완화
-  const swayPx = gaitSway*bh*0.012*walkK*wWalk + lifeSway + rig.sway;
+  let gaitLift = (gaitBobN-0.5)*bh*0.017*walkK*wWalk;   // v13: 몸높이의 1.7%(±1%) — v14: 몸높이 54에선 ±0.5px
+  let gaitSq = (gaitBobN-0.5)*0.018*walkK*wWalk;        // v13: ±0.9%(달려도 ±1.2%) — v12의 10.5% 스쿼시에서 완화
+  let gaitSwayPx = gaitSway*bh*0.012*walkK*wWalk;
+  let chickWaddleTilt = 0;
+  if(p.id==='ppiyak' && wWalk>0.001){
+    /* v20: 헬로펫 병아리 — 짧은 보폭으로 통통 튀는 스킵 + 왼발·오른발 번갈아 좌우 뒤뚱 */
+    const cc = walkPhase*Math.PI*2;
+    const hop = 0.5 - 0.5*Math.cos(cc*2);           // contact(0·2컷)=0 · passing(1·3컷)=1
+    const hk = wWalk*walkK;
+    gaitLift = (hop-0.5)*bh*0.105*hk;                // ±5.2% 몸높이 작은 바운스
+    gaitSq = (hop-0.5)*0.036*hk;                     // 발이 땅에 닿으면 살짝 납작, 떠오르면 쭉
+    gaitSwayPx = Math.sin(cc)*bh*0.046*hk;           // 좌우 뒤뚱 스웨이
+    chickWaddleTilt = Math.sin(cc)*5.4*hk;           // 뒤뚱 기울기 ±5.4°
+  }
+  const swayPx = gaitSwayPx + lifeSway + rig.sway;
 
   /* 기울기: 속도 관성 + 가속도 + 회전 원심 + 보행 스웨이 — v13: 걷기 합계를 ±2.4° 이내로 묶는다 */
   const ax=(vx-prevVx)/Math.max(dt,1e-3);
@@ -1401,7 +1458,7 @@ function updateMotion(now,dt){
   const accLean = clamp(ax/(1600*SIZE),-1,1)*0.55*wWalk;
   const turnBank = -clamp(angV/4.2,-1,1)*0.8*wWalk;
   const walkTilt = clamp(velLean + accLean + turnBank + gaitTilt*wWalk, -2.4, 2.4);
-  let tilt = walkTilt + lifeTilt + rig.tilt;
+  let tilt = walkTilt + chickWaddleTilt + lifeTilt + rig.tilt;
   if(picked) tilt = clamp(vx/40,-12,12) + rig.tilt;
   if(p.sleeping) tilt += -6*wSleep;
 
@@ -1491,7 +1548,7 @@ function onDown(e){
     e.preventDefault();
     try{ room.setPointerCapture(e.pointerId); }catch(err){}
     pd={kind:'pet',x:e.clientX,y:e.clientY,path:0,moved:0,t0:NOW(),pick:false};
-    pd.hold=setTimeout(()=>{ if(pd && pd.moved<16 && !busy){ pd.pick=true; picked=true; mv=null; lure=null; wrap.classList.add('picked'); say(rnd(GENERAL.pick)); beep(520,.1); } },300);
+    pd.hold=setTimeout(()=>{ if(pd && pd.moved<16 && !busy){ pd.pick=true; picked=true; mv=null; lure=null; wrap.classList.add('picked'); const pp=P(); say(rnd((pp&&PETS[pp.id]&&PETS[pp.id].picks)||GENERAL.pick)); beep(520,.1); } },300);
     return;
   }
   try{ room.setPointerCapture(e.pointerId); }catch(err){}
@@ -1843,7 +1900,7 @@ function preloadPet(id){ loadSheet(id); }
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
    그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
 const thumbImg={};
-const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[195,217]};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[178,214]};
 function preloadThumbs(){
   for(const id of PET_IDS){
     if(thumbImg[id]) continue;
@@ -1958,7 +2015,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v19) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v20) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2051,10 +2108,10 @@ function maybeEvent(dt){
   const r=Math.random();
   if(r<.24){ // butterfly chase
     const bx=clampX(px+(Math.random()*500-250)), by=clampY(py+(Math.random()*200-100));
-    say('저기 나비다!',1500); goTo(bx,by,240).then(()=>{ rigHop(28, 420); heartBurst(1); });
+    say(p.id==='ppiyak' ? '삐약! 나비다!' : '저기 나비다!',1500); goTo(bx,by,240).then(()=>{ rigHop(28, 420); heartBurst(1); });
     const bf=document.createElement('div'); bf.className='bf'; bf.textContent='🦋'; bf.style.left=(bx+60)+'px'; bf.style.top=(by-120)+'px'; bf.style.zIndex=2500; items.appendChild(bf); setTimeout(()=>bf.remove(),4500);
   } else if(r<.42){ // zoomies
-    say('갑자기 신난다!',1400);
+    say(p.id==='ppiyak' ? '삐약! 병아리 달리기~~' : '갑자기 신난다!',1400);
     let n=0; const dash=()=>{ if(n++>=3) return; goTo(clampX(px+(Math.random()*500-250)),clampY(py+(Math.random()*160-80)),330).then(()=>{ dust(px,py,4); dash(); }); }; dash();
   } else if(r<.58){ // gift
     const gx=clampX(px), gy=py;
@@ -2304,7 +2361,8 @@ window.MP = {
   roamTo:(x,y)=>{ roam.x=clampX(x); roam.y=clampY(y); roam.state='walk'; },
   roamHold:(ms)=>{ roamHold=NOW()+(ms||1500); if(roam.state==='walk'){roam.state='rest';roam.t=1;} },
   glass:()=>glassOn, glassInfo:()=>({on:glassOn,id:glassId,left:Math.max(0,glassUntil-NOW()),cd:glassCooldownLeft(),rub:glassRubCount}),
-  glassShow:(ms)=>showGlassNuzzle(ms), glassClose:()=>closeGlassNuzzle(true), glassReset:()=>{ glassCooldownUntil=0; glassLastRub=0; glassRubCount=0; }
+  glassShow:(ms)=>showGlassNuzzle(ms), glassClose:()=>closeGlassNuzzle(true), glassReset:()=>{ glassCooldownUntil=0; glassLastRub=0; glassRubCount=0; },
+  chick:()=>({act:chickAct&&chickAct.type, col:chickIdleCol, next:Math.round(chickNext-NOW())}), chickSoon:()=>{ if(!chickAct) chickNext=NOW(); }, chickReset:()=>{ chickAct=null; chickIdleCol=0; chickNext=NOW()+300; },
 };
 window.addEventListener('error', e=>{ diag.push(String(e.message)); });
 </script>
