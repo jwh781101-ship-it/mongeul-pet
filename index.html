@@ -150,6 +150,36 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #petwrap.sleeping #petcv{filter:drop-shadow(0 2px 2px #0000001f) saturate(.85)}
 #petwrap.picked #petcv{filter:drop-shadow(0 4px 4px #0000002a)}
 
+/* v19: 유리 부비부비 — 문지르면 화면 유리 가까이 얼굴을 들이밀고 양 발로 콕 대고 부비는 연출 */
+#glassfx{position:absolute;inset:0;z-index:55;display:none;pointer-events:none;overflow:hidden}
+#glassfx.on{display:block;pointer-events:auto}
+#glassfx .gbra{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 74%,#fff0 0%,#fff0 58%,#fffbe6 82%,#ffffff78 100%);opacity:0;animation:gbraF .34s ease-out forwards;pointer-events:none}
+@keyframes gbraF{to{opacity:1}}
+#glassfx.leaving .gbra{animation:gbraOut .36s ease-in forwards}
+@keyframes gbraOut{to{opacity:0}}
+#glassfx .gstage{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#glassfx .gwrap{position:absolute;left:50%;bottom:-2%;width:min(98vw,480px);aspect-ratio:1/1;margin-left:calc(min(98vw,480px)/-2);transform-origin:50% 100%;will-change:transform;animation:gRise .46s cubic-bezier(.18,1.34,.42,1) both}
+@keyframes gRise{0%{transform:translateY(104%) scale(.92,.88);opacity:0}55%{opacity:1}72%{transform:translateY(-3.5%) scale(1.02,1.03)}100%{transform:translateY(0) scale(1,1);opacity:1}}
+#glassfx .gchar{position:absolute;inset:0;transform-origin:50% 74%;will-change:transform;animation:gNuzzle 2.2s ease-in-out .44s both}
+@keyframes gNuzzle{0%{transform:translate(0,0) rotate(0deg) scale(1,1)}9%{transform:translate(-13px,1px) rotate(-4.2deg) scale(1.035,.972)}22%{transform:translate(12px,0) rotate(3.8deg) scale(.975,1.03)}36%{transform:translate(-11px,1px) rotate(-3.4deg) scale(1.025,.98)}50%{transform:translate(10px,0) rotate(3.2deg) scale(.98,1.025)}64%{transform:translate(-8px,1px) rotate(-2.7deg) scale(1.02,.985)}78%{transform:translate(6px,0) rotate(2deg) scale(.99,1.012)}100%{transform:translate(0,0) rotate(0deg) scale(1,1)}}
+#glassfx .gchar img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 -8px 14px #0000001c)}
+#glassfx .gsheen{position:absolute;left:8%;right:8%;top:10%;bottom:8%;pointer-events:none;border-radius:42% 42% 12% 12%;background:linear-gradient(118deg,#ffffff00 34%,#ffffffb8 44%,#fff6 49%,#ffffff00 58%);opacity:.55;animation:gSheen 1.5s ease-in-out .5s both}
+@keyframes gSheen{0%{background-position:-140px 0;opacity:0}18%{opacity:.6}100%{opacity:.18}}
+#glassfx .gsteam{position:absolute;bottom:6%;width:30%;height:17%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#ffffffdb 0%,#ffffff88 42%,#ffffff00 72%);filter:blur(3px);opacity:0;animation:gSteam 1.25s ease-in-out infinite}
+#glassfx .gsteam.s1{left:6%;transform:rotate(-16deg)}
+#glassfx .gsteam.s2{right:6%;transform:rotate(16deg);animation-delay:.42s}
+@keyframes gSteam{0%{opacity:0;scale:.86}35%{opacity:.85;scale:1.02}100%{opacity:0;scale:1.12}}
+#glassfx .gheart{position:absolute;font-size:26px;pointer-events:none;transform:translate(-50%,0);filter:drop-shadow(0 2px 2px #0002);opacity:0;animation:gHeart 1.25s ease-out both}
+@keyframes gHeart{0%{opacity:0;transform:translate(-50%,10px) scale(.4)}22%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-130px) scale(1.14) rotate(var(--rot,0deg))}}
+#glassfx .gspark{position:absolute;font-size:20px;pointer-events:none;transform:translate(-50%,-50%);opacity:0;animation:gSpark 1s ease-out both}
+@keyframes gSpark{0%{opacity:1;transform:translate(-50%,-50%) scale(.3) rotate(0)}100%{opacity:0;transform:translate(-50%,-190%) scale(1.25) rotate(50deg)}}
+#glassfx .ghint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 122px);transform:translateX(-50%);font-size:12px;font-weight:700;color:#8a6a5a;background:#ffffffd6;border-radius:999px;padding:5px 13px;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px #0001;animation:gHint 2.4s ease-out both}
+@keyframes gHint{0%,80%{opacity:0}14%,62%{opacity:.92}}
+#glassfx.leaving .gwrap{animation:gDrop .36s cubic-bezier(.5,0,.85,.55) forwards}
+@keyframes gDrop{0%{transform:translateY(0) scale(1,1);opacity:1}100%{transform:translateY(106%) scale(.94,.9);opacity:.4}}
+#glassfx.leaving .gheart,#glassfx.leaving .gspark{display:none}
+@media (prefers-reduced-motion:reduce){#glassfx .gchar{animation:none}}
+
 /* floating fx */
 #fx{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:hidden}
 .heart{position:absolute;font-size:30px;pointer-events:auto;animation:rise 1.2s ease-out forwards;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #0003);cursor:pointer}
@@ -361,6 +391,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
       <div id="night"></div>
     </div>
     <div id="fx"></div>
+    <div id="glassfx" aria-hidden="true"></div>
   </section>
 
   <div id="hud">
@@ -456,7 +487,7 @@ const PETS = {
   goldi:{name:'골디',kind:'강아지',price:150,toy:'🥏',accent:'#ffe0a6',sizeScale:1.35,desc:'복슬복슬 황금빛 털의 다정한 큰 강아지',
     lines:['산책 가자! 공도 가져가자!','네가 오면 꼬리가 저절로 흔들려.','큰 몸으로 안아 주면 포근하지?','나는 착한 강아지야. 진짜야.','물어 오기 하면 내가 최고야!','네 옆에 딱 붙어 있을게.'],
     taps:['멍!','한 번 더 안아 줘!','헤헤 좋아!']},
-  foldi:{name:'폴디',kind:'고양이',price:120,toy:'🐁',accent:'#d9d9e8',sizeScale:0.98,desc:'접힌 귀와 파란 눈이 매력인 회색 아기 고양이',
+  foldi:{name:'폴디',kind:'고양이',price:120,toy:'🐁',accent:'#d9d9e8',sizeScale:0.98,desc:'접힌 귀와 커다란 눈이 매력인 회색 아기 고양이',
     lines:['귀가 접혀 있어도 다 들려.','파란 눈에 네가 비쳐.','조용히 곁에 앉아 있을게.','…방금 간식 소리 났어?','말랑한 발바닥 만져 볼래?','네가 제일 좋아. 살며시 말할게.'],
     taps:['냥…','발바닥 봐!','한 번 더 쓰다듬어 줘.']},
   ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.72,desc:'동글동글 작고 귀여운 노란 아기 병아리',
@@ -602,6 +633,7 @@ function confetti(n=14){
 const WW=2000, WH=1300, HZ=440, YMIN=620, YMAX=1200, XMIN=90, XMAX=1950;
 const K = 0.52;
 const room=$('#room'), world=$('#world'), wrap=$('#petwrap'), motionEl=$('#motion'), shadowEl=$('#petshadow'), bub=$('#bubble'), fx=$('#fx'), items=$('#items'), accEl=$('#acc');
+const gf=$('#glassfx');   // v19: 유리 부비부비 오버레이
 let Z=1, vw=390, vh=844, camX=0, camGoalX=0, panUntil=0;
 let px=560, py=1010, vx=0, vy=0, pose='happy', curArt='';
 let mv=null, lure=null, busy=false, picked=false, aim=null, feather=null, isWalking=false;
@@ -702,6 +734,43 @@ function showCute(ms=1400){
   cuteUntil=Math.max(cuteUntil,NOW()+ms);
 }
 function stopCute(){ cuteUntil=0; cuteStart=0; }
+
+/* ---------- v19: 유리 부비부비 (glass nuzzle) ----------
+   캐릭터를 문지를 때(strokePet) 낮은 확률이 아니라 62% 확률 또는 2회 연속 문지름에 확실히 발동한다.
+   화면 아래에서 커다란 얼굴 클로즈업(glass_<id>.png)이 쑥 올라와 양 발을 유리에 대고 좌우로 부비부비,
+   약 2.65초 뒤 사르르 내려간다. 오버레이를 톡 누르면 바로 닫힌다. 쿨다운 4.8초. */
+const GLASS_PROB=0.62, GLASS_COMBO_MS=1200, GLASS_COOLDOWN_MS=4800, GLASS_DUR_MS=2650, GLASS_OUT_MS=380;
+let glassOn=false, glassId='', glassUntil=0, glassCooldownUntil=0, glassLastRub=0, glassRubCount=0, glassOutT=0, glassHideT=0;
+function glassCooldownLeft(){ return Math.max(0, glassCooldownUntil-NOW()); }
+function maybeGlassNuzzle(){
+  const p=P(); if(!p||p.sleeping||glassOn) return false;
+  if(NOW()<glassCooldownUntil) return false;
+  if(NOW()-glassLastRub<GLASS_COMBO_MS) glassRubCount++; else glassRubCount=1;
+  glassLastRub=NOW();
+  const go = glassRubCount>=2 || Math.random()<GLASS_PROB;
+  if(!go) return false;
+  showGlassNuzzle(); return true;
+}
+function showGlassNuzzle(ms){
+  const p=P(); if(!p) return;
+  clearTimeout(glassOutT); clearTimeout(glassHideT);
+  const dur=ms||GLASS_DUR_MS;
+  glassOn=true; glassId=p.id; glassUntil=NOW()+dur; glassCooldownUntil=NOW()+GLASS_COOLDOWN_MS; glassRubCount=0;
+  const hearts=[];
+  for(let i=0;i<7;i++) hearts.push(`<div class="gheart" style="left:${(36+Math.random()*28).toFixed(1)}%;bottom:${(36+Math.random()*20).toFixed(1)}%;--dx:${Math.round(Math.random()*44-22)}px;--rot:${Math.round(Math.random()*30-15)}deg;animation-delay:${(0.38+i*0.2+Math.random()*0.12).toFixed(2)}s">${rnd(['💗','💖','💕','✨','💞'])}</div>`);
+  for(let i=0;i<5;i++) hearts.push(`<div class="gspark" style="left:${(24+Math.random()*52).toFixed(1)}%;bottom:${(44+Math.random()*22).toFixed(1)}%;animation-delay:${(0.5+i*0.3).toFixed(2)}s">${rnd(['✨','⭐','💫'])}</div>`);
+  gf.innerHTML=`<div class="gbra"></div><div class="gstage"><div class="gwrap"><div class="gchar"><img src="glass_${p.id}.png" alt="" draggable="false"><div class="gsteam s1"></div><div class="gsteam s2"></div><div class="gsheen"></div></div></div>${hearts.join('')}<div class="ghint">유리에 부비부비 중 · 톡 누르면 닫혀요</div></div>`;
+  gf.classList.remove('leaving'); gf.classList.add('on');
+  glassOutT=setTimeout(()=>{ if(glassOn) closeGlassNuzzle(false); }, dur);
+}
+function closeGlassNuzzle(byTap){
+  if(!glassOn) return;
+  glassOn=false; glassUntil=0; glassRubCount=0;
+  clearTimeout(glassOutT); clearTimeout(glassHideT);
+  gf.classList.add('leaving');
+  glassHideT=setTimeout(()=>{ gf.className=''; gf.innerHTML=''; glassId=''; }, byTap?Math.min(GLASS_OUT_MS,260):GLASS_OUT_MS);
+}
+gf.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); if(glassOn) closeGlassNuzzle(true); });
 
 function loadSheet(id){
   const S=SPR[id]; if(!S) return null;
@@ -1181,7 +1250,7 @@ function gaitHzFor(sp){
 /* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
 function roamActive(){
   const p=P();
-  return !!(p && !p.sleeping && !picked && !busy && !aim && !feather && !mv
+  return !!(p && !p.sleeping && !picked && !busy && !aim && !feather && !mv && !glassOn
     && p.energy>16 && NOW()>roamHold && NOW()>=cuteUntil && !sheetOpen() && !gameOpen() && !document.hidden);
 }
 function roamRest(){
@@ -1480,6 +1549,7 @@ function strokePet(){
   bumpDaily('stroke');
   if(NOW()-strokeComboT<1600) strokeCombo++; else strokeCombo=1;
   strokeComboT=NOW();
+  maybeGlassNuzzle();                    // v19: 문지르면 유리 부비부비
   if(strokeCombo%5===0) floatText('쓰담 x'+strokeCombo,'#ff5d7a');
   if(Math.random()<.3) say(rnd(GENERAL.rub),1500);
   if(strokeCombo===12){ say(rnd(GENERAL.love),2800); addHearts(2); confetti(8); }
@@ -1773,7 +1843,7 @@ function preloadPet(id){ loadSheet(id); }
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
    그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
 const thumbImg={};
-const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[184,211],ppiyak:[195,217]};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[195,217]};
 function preloadThumbs(){
   for(const id of PET_IDS){
     if(thumbImg[id]) continue;
@@ -1888,7 +1958,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v18) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v19) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2232,7 +2302,9 @@ window.MP = {
   setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();},
   roamState:()=>roam, roamOn:(on)=>{ roamHold=on?0:NOW()+1e9; if(on){ roam.state='rest'; roam.t=0.2; } },
   roamTo:(x,y)=>{ roam.x=clampX(x); roam.y=clampY(y); roam.state='walk'; },
-  roamHold:(ms)=>{ roamHold=NOW()+(ms||1500); if(roam.state==='walk'){roam.state='rest';roam.t=1;} }
+  roamHold:(ms)=>{ roamHold=NOW()+(ms||1500); if(roam.state==='walk'){roam.state='rest';roam.t=1;} },
+  glass:()=>glassOn, glassInfo:()=>({on:glassOn,id:glassId,left:Math.max(0,glassUntil-NOW()),cd:glassCooldownLeft(),rub:glassRubCount}),
+  glassShow:(ms)=>showGlassNuzzle(ms), glassClose:()=>closeGlassNuzzle(true), glassReset:()=>{ glassCooldownUntil=0; glassLastRub=0; glassRubCount=0; }
 };
 window.addEventListener('error', e=>{ diag.push(String(e.message)); });
 </script>
