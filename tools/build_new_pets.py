@@ -60,10 +60,19 @@ def cutout(path):
     sizes = ndimage.sum(mask, lab, range(1, n + 1))
     big = [i + 1 for i, s in enumerate(sizes) if s >= sizes.max() * 0.02]
     im.putalpha(Image.fromarray(a, 'L'))
-    boxes = []
+    raw = []
     for k in big:
         ys, xs = np.where(lab == k)
-        boxes.append((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+        raw.append(((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1), float(sizes[k - 1])))
+    # v18: 몸에서 떨어진 작은 장식(하트·움직임 표시 등, 몸 면적의 25% 미만)은 가장 가까운 몸 덩어리의 박스에 합친다.
+    main = [b for b, s in raw if s >= sizes.max() * 0.25]
+    acc = [b for b, s in raw if s < sizes.max() * 0.25]
+    merged = [list(b) for b in main]
+    for b in acc:
+        cx, cy = (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+        j = min(range(len(merged)), key=lambda m: ((merged[m][0] + merged[m][2]) / 2.0 - cx) ** 2 + ((merged[m][1] + merged[m][3]) / 2.0 - cy) ** 2)
+        merged[j] = [min(merged[j][0], b[0]), min(merged[j][1], b[1]), max(merged[j][2], b[2]), max(merged[j][3], b[3])]
+    boxes = [tuple(b) for b in merged]
     return im, boxes
 
 
