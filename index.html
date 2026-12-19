@@ -388,6 +388,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 </div>
 <div id="install"></div>
 
+<script src="vendor/motion.min.js"></script>
 <script src="spr.js"></script>
 <script>
 'use strict';
@@ -755,7 +756,7 @@ function chooseFrame(now,dt,walking,speed,p){
   } else if(now<cuteUntil){                   // 만져줄 때만: 손흔들기·눈웃음·박수 반복
     col=CUTE_CYCLE[Math.floor((now-cuteStart)/340)%CUTE_CYCLE.length];
   } else {                                    // 가만히 = 기본 정면 앉기 컷(졸림·시무룩 포함)
-    row=3; col=0;
+    row=3; col = (now < blinkUntil) ? 2 : 0;  // v12: 깜빡임 — 눈 감은 컷(col2)을 100~150ms만 스쳐 보여준다
   }
   if(col!==lastFrameCol && row===0 && (col===1||col===3)) dust(px,py,1);
   /* v9 회전: 링 칸이 넘어가면 이전 자세 → 새 자세를 88~104ms 겹쳐 그린다(휙 뒤집힘 없음). */
@@ -947,6 +948,149 @@ function pickMissions(){
 }
 const missionTarget = m => m.t || 1;
 
+/* ---------- v12: Motion 스프링 리그 ----------
+   오픈소스 애니메이션 라이브러리 Motion(motion.dev, MIT)의 spring() 엔진을 붙였다.
+   · 매 프레임 샘플링하는 spring 생성기: 몸의 스쿼시&스트레치·젤리 바운스·점프 착지·흔들림(원샷 임펄스)
+   · 상태 전환(걷기/애교/잠)도 같은 스프링으로 이어 값이 툭 튀지 않는다
+   · Motion을 못 불러오면 같은 감쇠조화진동을 해석식으로 푸는 폴백을 쓴다
+   채널: lift(px, 위로 +) · sway(px) · tilt(deg) · sq(+면 길고 좁게, -면 납작하게) · shadow(+면 그림자 작아짐) */
+const MOT = (typeof window!=='undefined' && window.Motion && window.Motion.spring) ? window.Motion : null;
+function motFallbackSpring(kf, o){
+  const a=kf[0], b=kf[1], x0=a-b, v0=o.velocity||0;
+  const m=o.mass||1, k=o.stiffness||1, c=o.damping||10;
+  const w0=Math.sqrt(k/m), z=c/(2*Math.sqrt(k*m));
+  let fn;
+  if(z<1){ const wd=w0*Math.sqrt(1-z*z), A=x0, B=(v0+z*w0*x0)/wd;
+    fn=t=>b+Math.exp(-z*w0*t)*(A*Math.cos(wd*t)+B*Math.sin(wd*t)); }
+  else if(Math.abs(z-1)<1e-3){ const A=x0, B=v0+w0*x0;
+    fn=t=>b+Math.exp(-w0*t)*(A+B*t); }
+  else { const r=Math.sqrt(z*z-1), r1=-w0*(z-r), r2=-w0*(z+r), A=(v0-r2*x0)/(r1-r2), B=x0-A;
+    fn=t=>b+A*Math.exp(r1*t)+B*Math.exp(r2*t); }
+  return { next(ms){ const t=Math.max(0,ms)/1000, v=fn(t), e=Math.abs(v-b), vv=Math.abs(fn(t+0.004)-v)/0.004;
+    return { value:v, done: t>0.06 && e<0.0015 && vv<0.04 }; } };
+}
+function motSpring(kf, o){
+  if(MOT){ try{ return MOT.spring(Object.assign({keyframes:kf}, o)); }catch(e){} }
+  return motFallbackSpring(kf, o);
+}
+const RIG_CH=['lift','sway','tilt','sq','shadow'];
+const rig={lift:0,sway:0,tilt:0,sq:0,shadow:0,clips:{},weights:{},timers:[],jump:null,jumpLift:0,spin360:null,spin:0};
+RIG_CH.forEach(c=>rig.clips[c]=[]);
+let blinkUntil=0, blinkNext=NOW()+1300+Math.random()*2200, blinkAgainAt=0;
+let prevVx=0, prevVy=0, prevVisA=visAngle, gaitImpactStep=-1, lastCuteCol=-1, lastPurrAt=0;
+function rigClip(ch, amp, opt){
+  if(!rig.clips[ch] || !isFinite(amp) || Math.abs(amp)<1e-4) return;
+  const o=Object.assign({stiffness:420, damping:16, mass:1, velocity:0}, opt||{});
+  const delay=o.delay||0;
+  rig.clips[ch].push({gen:motSpring([amp,0], o), t0:NOW()+delay, maxT:o.maxT||3200});
+}
+function rigLater(ms, fn){ rig.timers.push({at:NOW()+ms, fn}); }
+function rigWeight(name, target, opt){
+  const w=rig.weights[name];
+  if(w && w.target===target) return;
+  const cur=w? w.val : 0;
+  if(cur===target){ rig.weights[name]={val:target,target,done:true}; return; }
+  const o=Object.assign({stiffness:230, damping:22, mass:0.8}, opt||{});
+  rig.weights[name]={gen:motSpring([cur,target], o), t0:NOW(), val:cur, target, done:false};
+}
+function rigW(name){ const w=rig.weights[name]; return w? w.val : 0; }
+function stepRig(now){
+  for(const ch of RIG_CH){
+    const arr=rig.clips[ch]; let s=0;
+    for(let i=arr.length-1;i>=0;i--){
+      const c=arr[i];
+      if(now<c.t0) continue;
+      const r=c.gen.next(now-c.t0);
+      if(r.done || (now-c.t0)>c.maxT){ arr.splice(i,1); continue; }
+      s += r.value;
+    }
+    rig[ch]=s;
+  }
+  for(const n in rig.weights){
+    const w=rig.weights[n]; if(w.done) continue;
+    const r=w.gen.next(now-w.t0);
+    w.val=r.value;
+    if(r.done){ w.val=w.target; w.done=true; }
+  }
+  if(rig.timers.length){
+    for(let i=rig.timers.length-1;i>=0;i--){
+      const t=rig.timers[i];
+      if(now>=t.at){ rig.timers.splice(i,1); try{ t.fn(); }catch(e){} }
+    }
+  }
+  if(rig.jump){
+    const j=rig.jump, u=(now-j.t0)/j.dur;
+    if(u>=1){ rig.jump=null; rig.jumpLift=0; }
+    else rig.jumpLift = j.h * 4 * u * (1-u);
+  } else rig.jumpLift=0;
+  if(rig.spin360){
+    const s=rig.spin360, u=(now-s.t0)/s.dur;
+    if(u>=1){ rig.spin360=null; rig.spin=0; }
+    else rig.spin = s.dir * 360 * (u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2);
+  } else rig.spin=0;
+}
+function resetRig(){
+  for(const ch of RIG_CH){ rig.clips[ch].length=0; rig[ch]=0; }
+  rig.weights={}; rig.timers.length=0; rig.jump=null; rig.jumpLift=0; rig.spin360=null; rig.spin=0;
+  prevVx=0; prevVy=0; prevVisA=visAngle; gaitImpactStep=-1; lastCuteCol=-1; lastPurrAt=0;
+  blinkUntil=0; blinkNext=NOW()+1300+Math.random()*2200; blinkAgainAt=0;
+}
+
+/* ---------- v12: 반응 레시피 (Motion spring 임펄스) ---------- */
+function rigTap(){            // 톡톡: 눌렸다 젤리처럼 튕기며 작은 점프
+  rigClip('sq', -0.15, {stiffness:520, damping:11, mass:.7, velocity:-1.3});
+  rigClip('lift', 9, {stiffness:430, damping:13, mass:.7});
+  rigClip('tilt', (Math.random()<.5?-1:1)*(3.2+Math.random()*1.8), {stiffness:380, damping:9, mass:.7});
+  rigClip('shadow', 0.5, {stiffness:420, damping:16, mass:.8});
+}
+function rigJoyJump(h=26, dur=420){   // 기쁨 점프: 웅크림(anticipation) → 도약 → 착지 스쿼시
+  if(rig.jump) return;
+  rigClip('sq', -0.11, {stiffness:900, damping:30, mass:.6});
+  rigLater(90, ()=>{
+    if(!P()) return;
+    rig.jump={t0:NOW(), h, dur};
+    rigClip('sq', 0.085, {stiffness:520, damping:14, mass:.7});
+    rigClip('shadow', 0.95, {stiffness:520, damping:20, mass:.8, maxT:dur});
+    rigLater(dur, ()=>{
+      rigClip('sq', -0.17, {stiffness:520, damping:12, mass:.7, velocity:1.5});
+      rigClip('shadow', -0.7, {stiffness:520, damping:18, mass:.8});
+      dust(px, py, 4);
+    });
+  });
+}
+function rigHop(h=16, dur=300){
+  if(rig.jump) return;
+  rig.jump={t0:NOW(), h, dur};
+  rigClip('sq', 0.06, {stiffness:520, damping:16, mass:.7});
+  rigClip('shadow', 0.7, {stiffness:520, damping:20, mass:.8, maxT:dur});
+  rigLater(dur, ()=>{ rigClip('sq', -0.10, {stiffness:520, damping:13, mass:.7, velocity:1.2}); dust(px, py, 3); });
+}
+function rigLand(){           // 들어 올렸다 내려놓을 때 · 걷다 멈출 때
+  rigClip('sq', -0.17, {stiffness:460, damping:10, mass:.8, velocity:1.5});
+  rigClip('lift', -3, {stiffness:460, damping:14, mass:.8});
+  rigClip('shadow', -0.8, {stiffness:460, damping:16, mass:.8});
+}
+function rigWiggle(deg=5, opt){ rigClip('tilt', deg, Object.assign({stiffness:440, damping:9, mass:.7}, opt||{})); }
+function rigShake(deg=4){ rigClip('sway', 4.5, {stiffness:520, damping:9, mass:.6}); rigClip('tilt', deg, {stiffness:520, damping:8, mass:.6}); }
+function rigPurr(){           // 쓰다듬을 때 골골 진동
+  rigClip('sq', 0.026, {stiffness:900, damping:6, mass:.5});
+  rigClip('tilt', 1.5, {stiffness:760, damping:6, mass:.5});
+}
+function rigCuteBeat(i){      // 애교 컷이 바뀔 때마다 통통
+  const dir = (i%2) ? 1 : -1;
+  rigClip('lift', 5.5, {stiffness:560, damping:14, mass:.7, velocity:-0.015});
+  rigClip('sq', 0.05, {stiffness:620, damping:14, mass:.6});
+  rigClip('tilt', dir*3.0, {stiffness:420, damping:12, mass:.7});
+}
+function rigNom(){ rigClip('sq', -0.055, {stiffness:700, damping:12, mass:.5}); rigClip('lift', 3, {stiffness:600, damping:16, mass:.6}); }
+function rigStretch(){ rigClip('sq', 0.115, {stiffness:130, damping:13, mass:1}); rigClip('lift', 5, {stiffness:130, damping:14, mass:1}); }
+function rigSneeze(){
+  rigClip('tilt', -5, {stiffness:700, damping:10, mass:.5});
+  rigClip('sway', -4, {stiffness:700, damping:11, mass:.5});
+  rigClip('sq', -0.075, {stiffness:700, damping:14, mass:.5});
+}
+function rigRoll(){ if(!rig.spin360) rig.spin360={t0:NOW(), dir:1, dur:720}; }
+
 /* ---------- movement & motion loop ---------- */
 function goTo(x,y,speed=120){
   if(!P()) return Promise.resolve(false);
@@ -1070,45 +1214,98 @@ function updateMotion(now,dt){
   // ---- 방향 전환 (v9): 연속 각도 회전 ----
   updateAngle(now,dt,walking);
 
-  // ---- pose / walk cycle / bounce ----
-  let bob=0, tilt=0, sqx=1, sqy=1, lift=0, sway=0;
+  // ---- v12: Motion 스프링 리그 — 호흡·보행 탄성·관성 기울기·반응 ----
+  stepRig(now);
   if(walking!==isWalking){
-    if(walking) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(1.06,.92)'},{transform:'scale(1,1)'}],{duration:260,easing:'ease-out'});
-    else if(!picked) motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(.97,1.04)'},{transform:'scale(1.04,.96)'},{transform:'scale(1,1)'}],{duration:300,easing:'ease-out'});
+    if(walking){ rigClip('sq', -0.06, {stiffness:700, damping:22, mass:.6}); rigClip('lift', 2.5, {stiffness:520, damping:16, mass:.7}); }
+    else if(!picked) rigLand();
   }
   isWalking=walking;
+  let gaitBobN=0, gaitSway=0, gaitTilt=0, walkK=0;
   if(walking){
-    /* v8: 보행 주기는 속도에 √로 붙는다 (GIF 2.56Hz @ 순항). 바운스 2.2%·좌우 스웨이 1.8% */
+    /* v8: 보행 주기는 속도에 √로 붙는다 (GIF 2.56Hz @ 순항) */
     gaitHz = gaitHzFor(speed);
     walkPhase += gaitHz*dt;
     const cyc = walkPhase*Math.PI*2;
-    bob = Math.abs(Math.sin(cyc*2))*0.022;
-    sway = Math.sin(cyc)*0.018;
-    tilt = Math.sin(cyc)*2.0 + Math.max(-3,Math.min(3,vx/90));
-    sqx = 1 + bob*.5; sqy = 1 - bob*.7;
+    walkK = clamp(speed/300, 0.35, 1.25);
+    gaitBobN = 0.5 - 0.5*Math.cos(cyc*4);        // 0 = 발이 땅에 닿는 순간, 1 = 몸이 가장 높은 순간
+    gaitSway = Math.sin(cyc);
+    gaitTilt = Math.sin(cyc)*1.5;
     walkFrame = Math.floor(walkPhase*4)%4;
     lastStepAt = NOW();
+    /* v12: 발이 땅에 닿을 때마다 작은 스프링 임팩트 — 몸에 무게가 실린다 */
+    const stepIdx = Math.floor(walkPhase*2);
+    if(stepIdx!==gaitImpactStep){ gaitImpactStep=stepIdx;
+      rigClip('sq', -0.035*walkK, {stiffness:620, damping:15, mass:.6});
+      rigClip('lift', 2.2*walkK, {stiffness:520, damping:17, mass:.7});
+    }
     if(!(roam.state==='walk' && !mv)){ walkSec += dt; if(walkSec>=1){ const s1=Math.floor(walkSec); walkSec-=s1; bumpDaily('walk', s1); } }   // v8: 자유 산책은 '산책 미션'에 산입하지 않는다(사용자와 함께 걸은 시간만)
-  } else if(picked){
-    tilt = clamp(vx/40,-12,12); sqy=1.03; sqx=.97;
-  } else if(p.sleeping){
-    bob = Math.sin(now/900)*0.006; tilt = -6;   // 살짝 기댄 잠
-  } else {
-    // idle breathing + tiny sway
-    idleT += dt;
-    const br = Math.sin(now/760);
-    sqy = 1 + br*0.012; sqx = 1 - br*0.008;
-    if(pose!=='lie') tilt = Math.sin(now/2300)*.8;
   }
-  // bob applied as translate in px relative to pet height
-  const bh = parseFloat(wrap.style.height)||120;
-  motionEl.style.transform = `translate(${(sway*bh).toFixed(1)}px,${(lift - bob*bh).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${sqx.toFixed(3)},${sqy.toFixed(3)})`;
+  /* 상태 전환도 같은 스프링으로 — 걷기/애교/잠이 툭 끊기지 않는다 */
+  rigWeight('walk', walking?1:0, {stiffness:240, damping:24, mass:.8});
+  rigWeight('cute', (!walking && !picked && !p.sleeping && now<cuteUntil)?1:0, {stiffness:300, damping:20, mass:.7});
+  rigWeight('sleep', p.sleeping?1:0, {stiffness:90, damping:18, mass:1});
+  const wWalk=clamp(rigW('walk'),-0.04,1.08), wCute=clamp(rigW('cute'),0,1.08), wSleep=clamp(rigW('sleep'),0,1.08);
 
-  // shadow
-  const shW = (0.72 + Math.min(.25,speed/900) - bob*2.2);
-  shadowEl.style.width = Math.round(bh*shW)+'px';
-  shadowEl.style.height = Math.max(8, Math.round(bh*.13))+'px';
-  shadowEl.style.opacity = String(clamp(.55 - bob*3, .2, .6));
+  /* 깜빡임: 가만히 있을 때 눈 감는 컷(col2)을 105~150ms 스쳐 보여준다 (가끔 두 번) */
+  if(!p.sleeping && !walking && !picked && now>=cuteUntil && now>=blinkNext){
+    blinkUntil = now + 105 + Math.random()*45;
+    blinkNext = blinkUntil + 2300 + Math.random()*3800;
+    rigClip('sq', -0.016, {stiffness:900, damping:26, mass:.5});
+    if(Math.random()<.22) blinkAgainAt = blinkUntil + 150;
+  }
+  if(blinkAgainAt && now>=blinkAgainAt){ blinkAgainAt=0; blinkUntil=now+95; blinkNext=now+2300+Math.random()*3600; }
+
+  /* 애교 박자: 컷이 바뀔 때마다(Motion 스프링) 통통 */
+  if(now<cuteUntil && !walking && !picked && !p.sleeping){
+    const ci = CUTE_CYCLE[Math.floor((now-cuteStart)/340)%CUTE_CYCLE.length];
+    if(ci!==lastCuteCol){ lastCuteCol=ci; rigCuteBeat(ci); }
+  } else lastCuteCol=-1;
+
+  /* 호흡 + 미세 흔들림 (idle) */
+  if(!walking) idleT += dt;
+  const tSec = now/1000;
+  const brPeriod = 3.4 + 1.6*wSleep;                       // 잠들면 호흡이 느려진다
+  const brPh = tSec*Math.PI*2/brPeriod + 0.7;
+  const brWave = Math.sin(brPh) + 0.26*Math.sin(brPh*2 - 0.8);
+  const idleK = (1-Math.min(1,Math.max(0,wWalk))) * (1-0.25*wCute) * (1+0.55*wSleep);
+  const breathY = brWave*0.0155*idleK;                     // ±1.6% 세로 호흡
+  const lifeSway = (Math.sin(tSec/2.1) + 0.55*Math.sin(tSec/3.4+1.1) + 0.3*Math.sin(tSec/1.3+.4))*0.55*idleK;
+  const lifeTilt = (Math.sin(tSec/2.6+.5) + 0.5*Math.sin(tSec/4.1))*0.55*idleK;
+
+  /* 걷기/달리기: 보폭에 맞춘 통통 튀는 스쿼시&스트레치 */
+  const bh = parseFloat(wrap.style.height)||120;
+  const gaitLift = (gaitBobN-0.35)*bh*0.050*walkK*wWalk;
+  const gaitSq = (gaitBobN-0.5)*0.105*walkK*wWalk;
+  const swayPx = gaitSway*bh*0.017*walkK*wWalk + lifeSway + rig.sway;
+
+  /* 기울기: 속도 관성 + 가속도 + 회전 원심 + 보행 스웨이 */
+  const ax=(vx-prevVx)/Math.max(dt,1e-3);
+  const angV=angDiff(prevVisA,visAngle)/Math.max(dt,1e-3);
+  prevVx=vx; prevVy=vy; prevVisA=visAngle;
+  const velLean = clamp(vx/330,-1,1)*6.2*wWalk;
+  const accLean = clamp(ax/1400,-1,1)*2.4*wWalk;
+  const turnBank = -clamp(angV/4.2,-1,1)*3.2*wWalk;
+  let tilt = velLean + accLean + turnBank + gaitTilt*wWalk + lifeTilt + rig.tilt;
+  if(picked) tilt = clamp(vx/40,-12,12) + rig.tilt;
+  if(p.sleeping) tilt += -6*wSleep;
+
+  /* 최종 스쿼시&스트레치 (부피 보존: 세로가 늘면 가로가 줄어든다) */
+  let sy = 1 + breathY + gaitSq + rig.sq + (picked?0.03:0);
+  sy += clamp(-vy/1500,-0.03,0.03)*wWalk;            // 위로 갈 땐 살짝 길게, 아래로 올 땐 살짝 납작
+  sy = clamp(sy, 0.72, 1.34);
+  const sx = picked ? 1-(sy-1)*0.5 : 1-(sy-1)*0.72;
+  const liftPx = gaitLift + rig.lift + rig.jumpLift;
+  motionEl.style.transform = `translate(${swayPx.toFixed(2)}px,${(-liftPx).toFixed(2)}px) rotate(${(tilt+rig.spin).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+
+  /* 발밑 그림자 — 높이·속도·착지에 맞춰 크기·투명도·위치가 실시간으로 따라온다 */
+  const airSrc = clamp((Math.max(0,rig.jumpLift)+Math.max(0,gaitLift)+Math.max(0,rig.lift))/30, 0, 1);
+  const shW = 0.70 + 0.20*clamp(speed/330,0,1)*wWalk - 0.32*airSrc - 0.16*rig.shadow;
+  const shX = clamp(-vx*0.015,-9,9);
+  shadowEl.style.width = Math.round(bh*Math.max(0.3,shW))+'px';
+  shadowEl.style.height = Math.max(7, Math.round(bh*0.125*(1-0.22*airSrc)))+'px';
+  shadowEl.style.opacity = String(clamp(0.58 - 0.32*airSrc - 0.10*rig.shadow, .12, .66));
+  shadowEl.style.transform = `translateX(calc(-50% + ${shX.toFixed(1)}px))`;
 
   // ---- depth size ----
   const scNow=K*depth();
@@ -1228,6 +1425,7 @@ let strokeCombo=0, strokeComboT=0;
 function strokePet(){
   const p=P(); if(!p||p.sleeping) return;
   showCute(1300);                       // 쓰다듬는 동안만 애교 모션
+  if(NOW()-lastPurrAt>150){ lastPurrAt=NOW(); rigPurr(); }   // v12: 골골 진동
   heartBurst(1); sndPurr(); p.fun=clamp(p.fun+2); addBond(1); addXP(1);
   S.stats.strokes=(S.stats.strokes||0)+1;
   bumpDaily('stroke');
@@ -1239,15 +1437,15 @@ function strokePet(){
   refresh();
 }
 function landBounce(){
-  motionEl.animate([{transform:'scale(1.12,.86)'},{transform:'scale(.96,1.06)'},{transform:'scale(1,1)'}],{duration:420,easing:'cubic-bezier(.3,1.4,.5,1)'});
+  rigLand();
   dust(px,py,7); heartBurst(1); addBond(1); addXP(1);
 }
 function tapPet(){
   const p=P(); if(!p) return;
-  if(p.sleeping){ p.sleeping=false; p.t=Date.now(); say(rnd(GENERAL.wake)); motionEl.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:300}); drawPet(); refresh(); save(); return; }
+  if(p.sleeping){ p.sleeping=false; p.t=Date.now(); say(rnd(GENERAL.wake)); rigShake(4); drawPet(); refresh(); save(); return; }
   sndTap(); showCute(1100); heartBurst(1); sparkle(2); p.fun=clamp(p.fun+3); addBond(1); addXP(1); bumpDaily('tap');
   say(Math.random()<.5 ? rnd(PETS[p.id].taps) : rnd(GENERAL.tap), 1800);
-  motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-14px) scale(.96,1.06)'},{transform:'translateY(0) scale(1.06,.94)'},{transform:'translateY(0) scale(1,1)'}],{duration:460,easing:'ease-out'});
+  rigJoyJump(26, 430);
   refresh();
 }
 
@@ -1275,7 +1473,7 @@ async function doFeed(f){
     p.hunger=clamp(p.hunger+f.h); p.fun=clamp(p.fun+f.f); if(f.en) p.energy=clamp(p.energy+f.en);
     say(rnd(GENERAL.feed)); showCute(1800); heartBurst(f.c>=6?3:2); gainXP(f.xp); addBond(2);
     S.stats.feeds=(S.stats.feeds||0)+1; bumpDaily('feed');
-    motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-4px) scale(1.04,.96)'},{transform:'translateY(0) scale(1,1)'}],{duration:240,iterations:3});
+    rigNom(); rigLater(200, rigNom); rigLater(400, rigNom);
   } finally { busy=false; refresh(); save(); }
 }
 
@@ -1330,7 +1528,7 @@ function throwSnack(wx,wy){
             /* 먹기 — 간식이 작아지며 사라진다 */
             el.animate([{transform:'translate(-50%,-92%) scale(1,1)',opacity:1},{transform:'translate(-50%,-104%) scale(1.22,1.22)',opacity:1,offset:.4},{transform:'translate(-50%,-104%) scale(.15,.15)',opacity:0}],{duration:300,easing:'ease-in',fill:'forwards'});
             setTimeout(()=>el.remove(),320);
-            motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-26px) scale(.94,1.08)'},{transform:'translateY(0) scale(1.06,.94)'},{transform:'translateY(0) scale(1,1)'}],{duration:520});
+            rigJoyJump(26, 420);
             await wait(180); heartBurst(1); showCute(1500); say(rnd(['잡았다!','냠!','내 거야!','또 던져 줘!']),1800); gainXP(3);
           } else {
             /* 부르기·들기로 쫓기를 그만둔 경우 — 바닥에 남은 간식을 치운다 */
@@ -1411,7 +1609,7 @@ async function doPlay(){
       e.classList.add('land');   /* v10: 바닥에 내려앉은 모습으로 펫이 올 때까지 둔다 */
       beep(420+n*80,.08); await wait(120);
       await goTo(tx,ty,330); e.remove();
-      motionEl.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-22px) scale(.95,1.07)'},{transform:'translateY(0) scale(1.05,.95)'},{transform:'translateY(0) scale(1,1)'}],{duration:480});
+      rigJoyJump(22, 420);
       heartBurst(1); sndPop(); showCute(1200); await wait(260);
       if(n<2){ await goTo(camX+vw/2+(Math.random()*120-60), clampY(HZ+160+Math.random()*300), 270); say(rnd(GENERAL.play)); }
     }
@@ -1423,7 +1621,7 @@ async function doPlay(){
 /* ---------- sleep ---------- */
 function toggleSleep(){
   const p=P(); if(!p) return;
-  if(p.sleeping){ p.sleeping=false; say(rnd(GENERAL.wake)); motionEl.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:320}); }
+  if(p.sleeping){ p.sleeping=false; say(rnd(GENERAL.wake)); rigShake(4); }
   else{
     if(p.energy>95){ say('안 졸려! 놀자!'); return; }
     p.sleeping=true; p.t=Date.now(); if(mv&&mv.res) mv.res(false); mv=null; lure=null; say('그럼 잠깐만… zzz',1800); zzz();
@@ -1520,7 +1718,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
+function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); isWalking=false; resetRig(); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 /* ---------- friend thumbnails (v11) ----------
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
@@ -1641,7 +1839,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v7.1) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v12) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -1711,7 +1909,7 @@ function digTreasure(t){
   const dash=goTo(t.x,t.y,260);
   dash.then(async()=>{
     idleT=0;
-    for(let i=0;i<4;i++){ dust(t.x,t.y,4); motionEl.animate([{transform:'rotate(-6deg) translateY(0)'},{transform:'rotate(6deg) translateY(-3px)'},{transform:'rotate(0)'}],{duration:180}); await wait(150); }
+    for(let i=0;i<4;i++){ dust(t.x,t.y,4); rigWiggle(i%2?5:-5,{stiffness:560,damping:12}); await wait(150); }
     S.stats.treasures=(S.stats.treasures||0)+1; bumpDaily('treasure');
     const roll=Math.random(); const [sx,sy]=toScreen(t.x,t.y); sparkle(8,true,sx,sy-20); sndCoin(); showCute(1500);
     if(roll<.68){ const c=3+Math.floor(Math.random()*6); addCookies(c,true); toast('보물 발견! 🍪+'+c); }
@@ -1734,7 +1932,7 @@ function maybeEvent(dt){
   const r=Math.random();
   if(r<.24){ // butterfly chase
     const bx=clampX(px+(Math.random()*500-250)), by=clampY(py+(Math.random()*200-100));
-    say('저기 나비다!',1500); goTo(bx,by,240).then(()=>{ motionEl.animate([{transform:'translateY(0)'},{transform:'translateY(-30px) scale(.95,1.07)'},{transform:'translateY(0)'}],{duration:420}); heartBurst(1); });
+    say('저기 나비다!',1500); goTo(bx,by,240).then(()=>{ rigHop(28, 420); heartBurst(1); });
     const bf=document.createElement('div'); bf.className='bf'; bf.textContent='🦋'; bf.style.left=(bx+60)+'px'; bf.style.top=(by-120)+'px'; bf.style.zIndex=2500; items.appendChild(bf); setTimeout(()=>bf.remove(),4500);
   } else if(r<.42){ // zoomies
     say('갑자기 신난다!',1400);
@@ -1747,13 +1945,13 @@ function maybeEvent(dt){
     setTimeout(()=>{ if(g.parentNode){ g.remove(); } },15000);
   } else if(r<.72){ // roll
     say('한 바퀴 굴러 볼까?',1500);
-    motionEl.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:700,easing:'cubic-bezier(.4,0,.5,1)'});
+    rigRoll();
     dust(px,py,5);
   } else if(r<.85){ // sneeze
-    say('에취!',1200); sparkle(3); motionEl.animate([{transform:'translateX(0)'},{transform:'translateX(-4px) scale(1.02,.97)'},{transform:'translateX(4px)'}],{duration:280});
+    say('에취!',1200); sparkle(3); rigSneeze();
   } else { // stretch / sky
     say(rnd(['하아암~ 기지개!','저 구름 토끼처럼 생겼어!','오늘 하늘 예쁘다.']),2200);
-    motionEl.animate([{transform:'scale(1,1)'},{transform:'scale(.94,1.08) translateY(-6px)'},{transform:'scale(1,1)'}],{duration:900,easing:'ease-in-out'});
+    rigStretch();
   }
 }
 
@@ -1974,6 +2172,8 @@ window.MP = {
   angleInfo:()=>({vis:+visAngle.toFixed(3),ring:ringIdx,cell:RING[ringIdx],spin:ringSpin,rate:angRateFor(Math.hypot(vx,vy))}),
   ramps:()=>RING.map((c,i)=>({i,deg:i*45,...c})),
   animState:()=>anim,
+  rig:()=>({lift:+rig.lift.toFixed(2),sway:+rig.sway.toFixed(2),tilt:+rig.tilt.toFixed(2),sq:+rig.sq.toFixed(4),shadow:+rig.shadow.toFixed(2),jumpLift:+rig.jumpLift.toFixed(1),spin:+rig.spin.toFixed(1),clips:RIG_CH.reduce((o,c)=>(o[c]=rig.clips[c].length,o),{}),w:{walk:+rigW('walk').toFixed(2),cute:+rigW('cute').toFixed(2),sleep:+rigW('sleep').toFixed(2)}}),
+  motionLib:()=>!!MOT,
   cellSize:()=>({w:parseFloat(wrap.style.width)||0,h:parseFloat(wrap.style.height)||0}),
   adoptAll:()=>{ PET_IDS.forEach(id=>{ if(!S.pets[id]) S.pets[id]=newPet(id); }); save(); },
   setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();},

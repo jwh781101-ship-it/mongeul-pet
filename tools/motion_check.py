@@ -76,6 +76,7 @@ let cuteUntil=0, cuteStart=0;
 let fadeFrom=null, fadeT0=0, fadeDur=0, fadeShift=0;
 let roam={state:'rest'};
 let mv=null;
+let blinkUntil=0;  // v12: 깜빡임(눈 감기 컷) 창 — 기본 0이면 깜빡이지 않는다
 function dust(){}
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
@@ -267,6 +268,18 @@ for pid in IDS:
         fail.append('%s/cute: 애교 컷이 안 나옴 %s' % (pid, seq))
     if seq[-1] != 0:
         fail.append('%s/cute: 애교가 끝나도 기본 컷으로 안 돌아옴 %s' % (pid, seq))
+
+# v12: 깜빡임 — blinkUntil 창(약 120ms) 동안만 눈 감은 컷(col2), 끝나면 바로 기본 컷(col0)
+ctx.eval("pet={id:'cloud',sleeping:false};")
+ctx.eval("reset(Math.PI/2); blinkUntil = now + 120;")
+bfr = json.loads(ctx.eval("JSON.stringify((()=>{const a=[];for(let i=0;i<30;i++) a.push(tick(1/60,0,0,false));return a;})())"))
+closed = [f for f in bfr if f['row'] == 3 and f['col'] == 2]
+after = bfr[-10:]
+if not (4 <= len(closed) <= 10):
+    fail.append('v12 blink: 눈 감은 컷 %d프레임 (5~9 기대)' % len(closed))
+if any(f['col'] != 0 for f in after):
+    fail.append('v12 blink: 깜빡임이 끝나도 기본 컷으로 안 돌아옴')
+print('깜빡임: %d프레임(%.0fms) 눈 감은 컷 → 기본 컷 복귀' % (len(closed), len(closed) / 60 * 1000))
 
 # ---------- 4) 걷기 회전의 부드러움: 45° 넘어가는 간격 ----------
 gaps = []
