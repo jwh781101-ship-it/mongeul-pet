@@ -142,5 +142,77 @@
   ],
   "run": 1,
   "k": "v5"
+ },
+ "maltese": {
+  "cw": 412,
+  "ch": 398,
+  "bh": 330,
+  "sheet": "spr_maltese.png",
+  "acc": [
+   0.5898,
+   0.0854
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "shiba": {
+  "cw": 424,
+  "ch": 390,
+  "bh": 330,
+  "sheet": "spr_shiba.png",
+  "acc": [
+   0.5519,
+   0.0846
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "corgi": {
+  "cw": 412,
+  "ch": 392,
+  "bh": 330,
+  "sheet": "spr_corgi.png",
+  "acc": [
+   0.5461,
+   0.0969
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "rusblue": {
+  "cw": 546,
+  "ch": 388,
+  "bh": 330,
+  "sheet": "spr_rusblue.png",
+  "acc": [
+   0.5943,
+   0.0799
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "siamese": {
+  "cw": 406,
+  "ch": 392,
+  "bh": 330,
+  "sheet": "spr_siamese.png",
+  "acc": [
+   0.5099,
+   0.0842
+  ],
+  "run": 1,
+  "k": "v5"
+ },
+ "pigcat": {
+  "cw": 468,
+  "ch": 390,
+  "bh": 330,
+  "sheet": "spr_pigcat.png",
+  "acc": [
+   0.531,
+   0.0821
+  ],
+  "run": 1,
+  "k": "v5"
  }
 }

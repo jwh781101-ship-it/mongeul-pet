@@ -493,7 +493,25 @@ const PETS = {
   ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.58,desc:'동글동글 작고 귀여운 노란 아기 병아리',
     picks:['삐약! 높아!','삐약삐약, 신난다!','여기서 내려줘!'],
     lines:['삐약! 삐약!','나 지금 아주 작고 귀여워.','네 손바닥 위에 올라갈래!','꼬끼오는 아직 멀었어.','작아도 마음은 커.','보송보송한 내 털 만져 볼래?'],
-    taps:['삐약!','깃털 보송!','또 불러 줘!']}
+    taps:['삐약!','깃털 보송!','또 불러 줘!']},
+  maltese:{name:'말티',kind:'강아지',price:80,toy:'🎀',accent:'#ffe3ec',sizeScale:0.95,desc:'빨간 리본이 포인트인 복슬복슬 하얀 강아지',
+    lines:['리본 봐 봐! 오늘 제일 예쁘게 묶었어!','복슬복슬해? 만지면 솜사탕 같지!','나 아주 작아도 용감하다구!','꼬리가 혼자서 막 흔들려!','같이 놀면 하루가 반짝반짝해!','안아 주면 구름처럼 포근할 거야!'],
+    taps:['멍멍!','복슬복슬!','한 번 더 만져 줘!']},
+  shiba:{name:'시바',kind:'강아지',price:120,toy:'🍊',accent:'#ffd7a8',sizeScale:1.12,desc:'볼살 만지고 싶은 천진난만한 황갈색 시바견',
+    lines:['볼살이 자꾸 커지고 있어… 좋은 거야!','히히, 웃는 얼굴이 내 특기야!','꼬리 말리는 거 나도 모르게 해.','산책 가면 제일 신나!','간식 앞에서는 눈이 초롱초롱!','네가 웃으면 나도 따라서 웃어!'],
+    taps:['왈왈!','볼 만지지 마… 아니 만져도 돼!','헤헤 좋아!']},
+  corgi:{name:'코기',kind:'강아지',price:130,toy:'🥎',accent:'#ffe0b8',sizeScale:1.04,desc:'숏다리 토실 엉덩이 매력 만점 웰시코기',
+    lines:['다리가 짧아도 빨라! 진짜야!','내 엉덩이 토실토실하지?','큰 귀는 네 목소리를 다 듣는 거야!','공만 보면 심장이 두근두근!','낮게 앉으면 더 귀여워 보여?','같이 뛰어 놀자! 내가 이길걸?'],
+    taps:['멍!','엉덩이 보지 마~','또 불러 줘!']},
+  rusblue:{name:'루시',kind:'고양이',price:110,toy:'🔔',accent:'#c9d2e8',sizeScale:1.00,desc:'회청색 털과 에메랄드 눈이 우아한 러시안 블루',
+    lines:['회색 털은 햇빛 받으면 은빛으로 빛나.','초록 눈에 네가 비쳐.','조용히 옆에 앉아 있는 게 좋아.','우아한 건 노력이 아니라 타고난 거야.','간식 소리만 들어도 귀가 쫑긋!','느긋하게 같이 낮잠 잘래?'],
+    taps:['냥…','그 자리 좋아.','한 번 더 쓰다듬어 줘.']},
+  siamese:{name:'샤미',kind:'고양이',price:110,toy:'🪷',accent:'#ffe9d2',sizeScale:1.00,desc:'크림빛 몸에 초콜릿 포인트가 매력인 샴 고양이',
+    lines:['인사해요, 오늘도 좋은 하루 보내요!','초콜릿처럼 진한 얼굴이 내 자랑이에요.','파란 눈은 밤에도 반짝여요.','예의 바르게 앉아 있을게요.','꼬리 끝까지 초콜릿 색인 거 아셨나요?','차분히 곁에 있어 드릴게요.'],
+    taps:['냐아…','살짝 쓰다듬어 주세요.','감사해요!']},
+  pigcat:{name:'돼냥이',kind:'고양이',price:140,toy:'🍞',accent:'#ffe2bf',sizeScale:1.08,desc:'포동포동 뚱뚱해서 더 귀여운 치즈태비 냥이',
+    lines:['배 위에 얼굴 대고 자면 최고야…','난 뚱뚱한 게 아니라 포근한 거야.','간식? 한 입만… 아니 두 입!','동글동글한 건 다 귀여운 거 알아?','오늘도 낮잠 정말 잘 잤어.','같이 뒹굴뒹굴 놀자~'],
+    taps:['냠!','배 만지지 마~','흐아암…']}
 };
 const PET_IDS = Object.keys(PETS);
 const WALLS=[
@@ -1900,7 +1918,7 @@ function preloadPet(id){ loadSheet(id); }
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
    그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
 const thumbImg={};
-const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[178,214]};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[166,213],ppiyak:[178,214],maltese:[189,217],shiba:[161,212],corgi:[151,210],rusblue:[149,212],siamese:[167,213],pigcat:[206,213]};
 function preloadThumbs(){
   for(const id of PET_IDS){
     if(thumbImg[id]) continue;
@@ -2015,7 +2033,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v20) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v21) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
