@@ -65,6 +65,8 @@ reset_src = re.search(r'function resetAngle\(a\)\{[^\n]*\}', html).group(0)
 
 HARNESS = """
 const SPR = %s;
+const PET_BASE_H = %d;              // v14: index.html의 PET_BASE_H를 그대로 가져온다
+const SIZE = PET_BASE_H/108;        // v14: 몸높이 배율(0.5)
 let now=1000000;
 function NOW(){ return now; }
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
@@ -80,7 +82,7 @@ let blinkUntil=0;  // v12: 깜빡임(눈 감기 컷) 창 — 기본 0이면 깜�
 function dust(){}
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
-""" % json.dumps(spr)
+""" % (json.dumps(spr), int(re.search(r'const PET_BASE_H\s*=\s*(\d+)', html).group(1)))
 
 HARNESS += '\n'.join([RING_SRC, VIS_SRC, CONST_SRC, ANGDIFF_SRC, SLOT_SRC, reset_src,
                       grab('angRateFor'), grab('updateAngle'), grab('startFade'), grab('fadeAlpha'),
@@ -96,9 +98,9 @@ function reset(a){
   resetAngle(a);
 }
 function tick(dt, nvx, nvy, moving){
-  vx=nvx; vy=nvy;
+  vx=nvx*SIZE; vy=nvy*SIZE;   // v14: 검사 입력은 v13 기준 속도 — 몸높이 배율을 곱해 world px/s로 환산
   const speed=Math.hypot(vx,vy);
-  const w = !!moving && speed>14;
+  const w = !!moving && speed>14*SIZE;
   if(w){ gaitHz=gaitHzFor(speed); walkPhase+=gaitHz*dt; walkFrame=Math.floor(walkPhase*4)%4; }
   const prev=visAngle;
   updateAngle(now,dt,w);
