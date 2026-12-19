@@ -535,14 +535,27 @@ function deepMerge(a,b){
   for(const k in b){ if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])){ a[k]=deepMerge(a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k])?a[k]:{}, b[k]); } else { a[k]=b[k]; } }
   return a;
 }
-let S = DEF();
-try{ const raw = JSON.parse(localStorage.getItem('mongeul_v1')||'null'); if(raw){ S = deepMerge(DEF(), raw); } }catch(e){ S = DEF(); }
+let S = DEF(), hadSave = false;
+try{ const raw = JSON.parse(localStorage.getItem('mongeul_v1')||'null'); if(raw){ S = deepMerge(DEF(), raw); hadSave = true; } }catch(e){ S = DEF(); }
 // migrations / validation
 S.v = 3;
 for(const id of PET_IDS){
   const p = S.pets[id];
   if(p){ S.pets[id] = Object.assign(newPetBase(id), p, {id, name:p.name||PETS[id].name}); }
 }
+/* v16: 기존 사용자에게 쿠키 500개 1회 추가 지급 — 기존 잔액·펫·레벨·방 설정은 그대로 두고 +500만 누적.
+   지급 플래그는 localStorage 'mongeul_gift_v16_500' (한 번 기록되면 새로고침해도 중복 지급 없음). */
+let v16Gift = false;
+try{
+  if(!localStorage.getItem('mongeul_gift_v16_500')){
+    if(hadSave){
+      S.cookies = (Number(S.cookies)||0) + 500;
+      localStorage.setItem('mongeul_v1', JSON.stringify(S));
+      v16Gift = true;
+    }
+    localStorage.setItem('mongeul_gift_v16_500', String(Date.now()));
+  }
+}catch(e){}
 let saveT=0;
 function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('mongeul_v1', JSON.stringify(S)); }catch(e){} }, 140); }
 function newPetBase(id){ return {id,name:PETS[id].name,hunger:80,fun:80,energy:90,xp:0,lv:1,sleeping:false,t:Date.now(),bond:0,born:Date.now(),stage:0}; }
@@ -1875,7 +1888,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v15) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v16) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2130,7 +2143,8 @@ document.addEventListener('visibilitychange',()=>{
     greetReturn();
   }
   scheduleEvent();
-  setTimeout(()=>{ if(canAttend()) toast('오늘 출석 선물이 기다려요 🎁'); }, 1400);
+  if(v16Gift) setTimeout(()=>{ toast('🎁 쿠키 500개 선물이 도착했어요!'); sndCoin(); bump('#cookieChip'); confetti(14); }, 550);
+  setTimeout(()=>{ if(canAttend()) toast('오늘 출석 선물이 기다려요 🎁'); }, v16Gift ? 3200 : 1400);
 }
 function greetReturn(){
   const away=(Date.now()-(S.lastSeen||Date.now()))/1000;
