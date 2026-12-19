@@ -26,6 +26,10 @@ PAD = 14
 NEW_IDS = ['goldi', 'foldi', 'ppiyak']
 # 달리기(2행)가 왼쪽을 보고 그려진 펫은 좌우 반전
 ROW2_FLIP = {'foldi': True}
+# v17: 원본 생성 시트에서 일부 컷만 반대 방향을 보고 그려진 경우의 프레임별 좌우 반전 (row, col)
+#   폴디(foldi) 원본 4x4 시트: 0행(옆모습 걷기) 3·4번째 컷이 왼쪽을 보고 있고,
+#   1행(뒷모습 3/4) 4번째 컷이 왼쪽을 보고 있다 → 보행 프레임이 좌우로 번갈아 보이던 원인
+FRAME_FLIP = {'foldi': [(0, 2), (0, 3), (1, 3)]}
 
 
 def bg_mask(im, thr=236):
@@ -105,6 +109,8 @@ def build(pid):
     if ROW2_FLIP.get(pid):
         for c in range(4):
             frames[8 + c] = frames[8 + c].transpose(Image.FLIP_LEFT_RIGHT)
+    for (r, c) in FRAME_FLIP.get(pid, []):
+        frames[r * 4 + c] = frames[r * 4 + c].transpose(Image.FLIP_LEFT_RIGHT)
 
     scales = []
     for r in range(4):

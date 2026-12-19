@@ -447,7 +447,7 @@ const PETS = {
   lulu:{name:'루루',kind:'여우',price:100,toy:'🍁',accent:'#ffc59a',sizeScale:1.0,desc:'장난기가 가득한 꼬리 부자 여우',
     lines:['내 꼬리 만지지 마… 아니 만져도 돼.','어디 숨었게? 맞혀 봐.','나 장난꾸러기 아니야. 그냥 재밌는 거야.','낙엽 밟는 소리 좋아하지?','오늘은 네가 술래야!','꼬리로 하트 그려 줄까?'],
     taps:['까르르!','잡았다!','한 번 더 속아 봐!']},
-  hodu:{name:'호두',kind:'다람쥐',price:100,toy:'🌰',accent:'#e8c9a0',sizeScale:0.76,desc:'볼주머니에 간식을 모으는 부지런한 다람쥐',
+  hodu:{name:'호두',kind:'다람쥐',price:100,toy:'🌰',accent:'#e8c9a0',sizeScale:0.912,desc:'볼주머니에 간식을 모으는 부지런한 다람쥐',
     lines:['어디에 숨겨 두지… 아무 데도 아니야.','볼이 작아서 슬퍼. 아니 커.','도토리 하나로 하루가 든든해.','나 지금 아주 바빠. 놀아 줘.','나무 위에서 네가 보여.','겨울 준비 끝! 라고 하고 싶어.'],
     taps:['도토리!','볼 봐!','앗, 떨어뜨렸어.']},
   byeol:{name:'별이',kind:'별고양이',price:200,toy:'⭐',accent:'#d9d0ff',sizeScale:1.0,desc:'밤에만 힘을 내는, 반짝이는 전설의 고양이',
@@ -459,7 +459,7 @@ const PETS = {
   foldi:{name:'폴디',kind:'고양이',price:120,toy:'🐁',accent:'#d9d9e8',sizeScale:0.98,desc:'접힌 귀와 파란 눈이 매력인 회색 아기 고양이',
     lines:['귀가 접혀 있어도 다 들려.','파란 눈에 네가 비쳐.','조용히 곁에 앉아 있을게.','…방금 간식 소리 났어?','말랑한 발바닥 만져 볼래?','네가 제일 좋아. 살며시 말할게.'],
     taps:['냥…','발바닥 봐!','한 번 더 쓰다듬어 줘.']},
-  ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.60,desc:'동글동글 작고 귀여운 노란 아기 병아리',
+  ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.72,desc:'동글동글 작고 귀여운 노란 아기 병아리',
     lines:['삐약! 삐약!','나 지금 아주 작고 귀여워.','네 손바닥 위에 올라갈래!','꼬끼오는 아직 멀었어.','작아도 마음은 커.','보송보송한 내 털 만져 볼래?'],
     taps:['삐약!','깃털 보송!','또 불러 줘!']}
 };
@@ -633,8 +633,8 @@ function camFollow(dt){
 
 /* ---------- pet drawing ---------- */
 /* ---------- pet drawing : v5 4x4 스프라이트 시트 + 캔버스 ---------- */
-const PET_BASE_H = 65;               // v15: depth=1 기준 몸높이(world px) — v14의 54에서 +20%
-const BASE_SCALE = PET_BASE_H/108;   // v15: 기준 배율(0.602)
+const PET_BASE_H = 78;               // v17: depth=1 기준 몸높이(world px) — v15의 65에서 +20% (65×1.2=78)
+const BASE_SCALE = PET_BASE_H/108;   // v17: 기준 배율(0.722) — v15 0.602에서 +20%
 /* v15: 동물마다 실제 크기를 반영한 sizeScale — 현재 펫의 몸높이 배율 SIZE 하나로
    캔버스 크기·그림자·보행 속도/기울기·말풍선·악세서리·놀이 판정이 함께 조정된다 */
 function sizeScaleOf(id){ const p=PETS[id]; return (p && p.sizeScale) || 1; }
@@ -1888,7 +1888,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v16) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v17) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
