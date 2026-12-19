@@ -26,7 +26,7 @@ ROOT = os.path.dirname(HERE)
 html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 spr = json.load(open(os.path.join(ROOT, 'spr.json'), encoding='utf-8'))
 
-IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol"]
+IDS = ["cloud", "cheese", "bori", "mong", "mochi", "pong", "lulu", "hodu", "byeol", "goldi", "foldi", "ppiyak"]
 RING_DEG = [0, 45, 90, 135, 180, 225, 270, 315]
 DIRS = [
     ('right', (160, 0), 0), ('down-right', (110, 110), 1), ('down', (0, 160), 2),
@@ -82,6 +82,8 @@ let blinkUntil=0;  // v12: 깜빡임(눈 감기 컷) 창 — 기본 0이면 깜�
 function dust(){}
 const CUTE_CYCLE=[1,2,1,3];
 let pet={id:'cloud',sleeping:false};
+function sizeScaleOf(id){ return 1; }   // v15: 하네스에서는 기준 배율(1.0)로 검사
+function P(){ return pet; }
 """ % (json.dumps(spr), int(re.search(r'const PET_BASE_H\s*=\s*(\d+)', html).group(1)))
 
 HARNESS += '\n'.join([RING_SRC, VIS_SRC, CONST_SRC, ANGDIFF_SRC, SLOT_SRC, reset_src,
@@ -294,7 +296,7 @@ if len(idx) >= 2:
         fail.append('45° 칸 넘어가는 간격이 %dms 로 너무 짧다(휙휙 도는 느낌)' % round(min(gaps)))
     print('45° 칸 간격: %s ms' % ', '.join(str(round(g)) for g in gaps[:8]))
 
-print('9종 캐릭터 × 8방향 정착 + 반전 3종 + 가만히 + 애교 검사')
+print('%d종 캐릭터 × 8방향 정착 + 반전 3종 + 가만히 + 애교 검사' % len(IDS))
 if fail:
     print('실패 %d건' % len(fail))
     for f in fail:

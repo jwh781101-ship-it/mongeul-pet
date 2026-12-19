@@ -39,10 +39,23 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #grass{position:absolute;left:1000px;top:400px;width:1000px;height:900px;background:
   repeating-linear-gradient(90deg,#0000 0 30px,#00000008 30px 32px),
   linear-gradient(#a4e083,#84cf6f 55%,#74c162);box-shadow:inset 10px 0 16px -10px #0004,inset 0 12px 14px -10px #0003}
-#wall{position:absolute;left:0;top:0;width:1000px;height:424px;background:#ffd9c2;overflow:hidden}
-#wall .paper{position:absolute;inset:0;background-image:radial-gradient(#fff9 3px,transparent 4px);background-size:30px 30px;opacity:.9}
-#wall .wain{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(#f6d7bb,#e8bd97);box-shadow:inset 0 3px 0 #fff6}
-#wall .rail{position:absolute;left:0;right:0;bottom:60px;height:9px;background:#fdf1e3;box-shadow:0 2px 3px #0002}
+#wall{position:absolute;left:0;top:0;width:1000px;height:424px;background:#fbf0d9;overflow:hidden}
+#wall .paper{position:absolute;inset:0;background-image:url('room_v15/holly.svg');background-size:112px 92px;opacity:1}
+#wall .wain{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(#f3d6b1,#e2b488);box-shadow:inset 0 3px 0 #fff6}
+#wall .rail{position:absolute;left:0;right:0;bottom:60px;height:9px;background:#c53c35;box-shadow:0 2px 3px #0002,inset 0 2px 0 #ff8a80}
+/* v15: 아기자기한 겨울/크리스마스 방 소품 (오리지널 일러스트) */
+#xmas{position:absolute;left:0;top:0;width:1000px;height:1300px;pointer-events:none;z-index:4}
+#xmas img{position:absolute;display:block;transform:translate(-50%,-100%);filter:drop-shadow(0 6px 6px #5a3a3122)}
+#xmas .flip{transform:translate(-50%,-100%) scaleX(-1)}
+#xm-rackL{left:310px;top:318px;width:140px}
+#xm-rackR{left:752px;top:318px;width:140px}
+#xm-santa{left:352px;top:812px;width:250px}
+#xm-snowman{left:572px;top:812px;width:158px}
+#xm-tree{left:800px;top:836px;width:296px}
+#xm-gifts{left:658px;top:870px;width:104px}
+#xm-chair{left:910px;top:1018px;width:148px}
+#xmasGlow{position:absolute;left:800px;top:560px;width:420px;height:420px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(#ffe9a855,#ffe9a800 66%);pointer-events:none}
+#xmas .xm-shelf{position:absolute;left:700px;top:806px;width:190px;height:18px;border-radius:9px;background:linear-gradient(#f7e2c4,#dfb98e);box-shadow:0 6px 8px #0002}
 #floor{position:absolute;left:0;top:424px;width:1000px;height:876px;background:
   repeating-linear-gradient(90deg,#0000 0 78px,#0001 78px 80px),
   repeating-linear-gradient(0deg,#0000 0 26px,#0000000a 26px 27px),
@@ -66,9 +79,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #winSill{position:absolute;left:360px;top:342px;width:340px;height:15px;border-radius:8px;background:#fff8ee;box-shadow:0 4px 6px #0002}
 #curtainL,#curtainR{position:absolute;top:96px;width:66px;height:276px;background:repeating-linear-gradient(90deg,#ffcfd9 0 14px,#ffc0cd 14px 28px);border-radius:16px;box-shadow:0 4px 8px #0002}
 #curtainL{left:326px;transform:skewY(-2deg)}#curtainR{right:326px;transform:skewY(2deg)}
-#quilt{position:absolute;left:250px;top:196px;width:96px;height:86px;border:7px solid #fff8ee;border-radius:14px;background:linear-gradient(140deg,#ffe7a8,#ffd27a);box-shadow:0 5px 10px #0002;transform:rotate(-4deg);display:flex;align-items:center;justify-content:center;font-size:32px}
-#shelf{position:absolute;left:720px;top:250px;width:190px;height:13px;border-radius:6px;background:#fff8ee;box-shadow:0 6px 8px #0002}
-#shelf:before{content:'🧸 📚 🪴';position:absolute;left:14px;bottom:10px;font-size:32px;letter-spacing:8px}
+#quilt,#shelf,#cabinet,#art1,#art2,#rod,#curtainL,#curtainR,#door,#wallPlant,#bed,#toybasket{display:none !important}
 
 #lights{position:absolute;left:40px;top:0;width:920px;height:60px;pointer-events:none}
 #lights .wire{position:absolute;left:0;top:26px;width:100%;height:26px;border-bottom:3px dashed #e0b98a;border-radius:0 0 50% 50%/0 0 100% 100%;opacity:.7}
@@ -321,6 +332,17 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
         <div id="lights"></div>
         <div id="door"></div>
         <div id="wallPlant">🪴</div>
+        <div id="xmas">
+          <div id="xmasGlow"></div>
+          <img id="xm-rackL" src="room_v15/v15_rack.png" alt="">
+          <img id="xm-rackR" class="flip" src="room_v15/v15_rack.png" alt="">
+          <img id="xm-santa" src="room_v15/v15_santa.png" alt="">
+          <img id="xm-snowman" src="room_v15/v15_snowman.png" alt="">
+          <div class="xm-shelf"></div>
+          <img id="xm-gifts" src="room_v15/v15_gifts.png" alt="">
+          <img id="xm-tree" src="room_v15/v15_tree.png" alt="">
+          <img id="xm-chair" src="room_v15/v15_chair.png" alt="">
+        </div>
         <div id="bowl">🥣</div>
         <div id="bed"></div>
         <div id="toybasket">🧺</div>
@@ -404,37 +426,46 @@ const diag = []; // console errors captured for QA
 
 /* ---------- data ---------- */
 const PETS = {
-  cloud:{name:'구름이',kind:'고양이',price:0,toy:'🧶',accent:'#bcd7ff',desc:'새침한 척하지만 속은 솜사탕',
+  cloud:{name:'구름이',kind:'고양이',price:0,toy:'🧶',accent:'#bcd7ff',sizeScale:1.0,desc:'새침한 척하지만 속은 솜사탕',
     lines:['흥, 쓰다듬고 싶으면 간식부터 가져와.','…방금 거 좋았어. 한 번만 더.','나 기다린 거 아니야. 조금밖에.','내 털, 오늘도 구름 같지?','해 질 때 창밖이 제일 예뻐.','같이 낮잠 잘래?'],
     taps:['꺄!','흥… 한 번 더.','거기, 그 자리.']},
-  cheese:{name:'치즈',kind:'고양이',price:60,toy:'🐟',accent:'#ffd9a0',desc:'먹을 게 보이면 눈이 반짝이는 먹보',
+  cheese:{name:'치즈',kind:'고양이',price:60,toy:'🐟',accent:'#ffd9a0',sizeScale:1.0,desc:'먹을 게 보이면 눈이 반짝이는 먹보',
     lines:['방금 냉장고 열리는 소리 들었어!','나는 뚱뚱한 게 아니라 포근한 거야.','간식 이름 하나만 말해 봐. 나 다 알아.','치즈는 치즈인데 간식 치즈면 더 좋아.','밥그릇이 나를 보고 웃었어.','오늘 저녁은 뭐야?'],
     taps:['냠!','더!','손에 간식 냄새 나!']},
-  bori:{name:'보리',kind:'강아지',price:60,toy:'🎾',accent:'#ffd2b8',desc:'꼬리가 멈추지 않는 에너자이저',
+  bori:{name:'보리',kind:'강아지',price:60,toy:'🎾',accent:'#ffd2b8',sizeScale:1.12,desc:'꼬리가 멈추지 않는 에너자이저',
     lines:['산책 가자! 지금! 아니 어제!','꼬리가 내 말을 안 들어. 혼자 막 흔들려!','공 던져 줘! 내가 물어 올게!','너 오니까 세상이 환해졌어!','나 오늘 엄청 착했어. 칭찬해 줘!','문밖에서 누가 왔어! 아무도 없네.'],
     taps:['앗!','한 번 더!','꼬리 멈추는 법 알려줘!']},
-  mong:{name:'몽실',kind:'강아지',price:60,toy:'🦴',accent:'#efe0ff',desc:'구름 같은 털의 애교쟁이',
+  mong:{name:'몽실',kind:'강아지',price:60,toy:'🦴',accent:'#efe0ff',sizeScale:1.03,desc:'구름 같은 털의 애교쟁이',
     lines:['내 털 만져 봐. 몽글몽글하지?','나 오늘 목욕했어. 향기 맡아 볼래?','안아 주면 안 돼? 안 되면 쓰다듬기라도.','너랑 있으면 마음이 몽실몽실해져.','한 번만 안아 줘. 아니 두 번.','내 꿈에 네가 나왔어!'],
     taps:['헤헤','안아줘!','기분 좋아…']},
-  mochi:{name:'모찌',kind:'토끼',price:80,toy:'🥕',accent:'#ffd9e6',desc:'겁 많지만 애교는 세상에서 제일 많은 토끼',
+  mochi:{name:'모찌',kind:'토끼',price:80,toy:'🥕',accent:'#ffd9e6',sizeScale:0.97,desc:'겁 많지만 애교는 세상에서 제일 많은 토끼',
     lines:['깜짝이야! …아 너구나.','당근 있으면 내 마음이 열려.','내 귀, 오늘도 쫑긋.','조용히 안아 줘. 살금살금.','발끝으로 걸으면 안 들리지?','네가 웃으면 나도 웃어.'],
     taps:['깡총!','간지러워!','깜짝!']},
-  pong:{name:'퐁',kind:'펭귄',price:80,toy:'🐟',accent:'#c9d8f5',desc:'뒤뚱뒤뚱 걷지만 마음은 시크한 펭귄',
+  pong:{name:'퐁',kind:'펭귄',price:80,toy:'🐟',accent:'#c9d8f5',sizeScale:0.90,desc:'뒤뚱뒤뚱 걷지만 마음은 시크한 펭귄',
     lines:['뒤뚱뒤뚱. 이게 제일 빠른 길이야.','추운 데는 싫어. 발은 따뜻해.','물고기 하나면 하루가 좋아.','나 지금 아주 멋진 척하는 중이야.','뒤뚱뒤뚱… 어, 넘어질 뻔.','같이 물놀이 할래?'],
     taps:['뽁!','뒤뚱!','방금 그거 뭐야.']},
-  lulu:{name:'루루',kind:'여우',price:100,toy:'🍁',accent:'#ffc59a',desc:'장난기가 가득한 꼬리 부자 여우',
+  lulu:{name:'루루',kind:'여우',price:100,toy:'🍁',accent:'#ffc59a',sizeScale:1.0,desc:'장난기가 가득한 꼬리 부자 여우',
     lines:['내 꼬리 만지지 마… 아니 만져도 돼.','어디 숨었게? 맞혀 봐.','나 장난꾸러기 아니야. 그냥 재밌는 거야.','낙엽 밟는 소리 좋아하지?','오늘은 네가 술래야!','꼬리로 하트 그려 줄까?'],
     taps:['까르르!','잡았다!','한 번 더 속아 봐!']},
-  hodu:{name:'호두',kind:'다람쥐',price:100,toy:'🌰',accent:'#e8c9a0',desc:'볼주머니에 간식을 모으는 부지런한 다람쥐',
+  hodu:{name:'호두',kind:'다람쥐',price:100,toy:'🌰',accent:'#e8c9a0',sizeScale:0.76,desc:'볼주머니에 간식을 모으는 부지런한 다람쥐',
     lines:['어디에 숨겨 두지… 아무 데도 아니야.','볼이 작아서 슬퍼. 아니 커.','도토리 하나로 하루가 든든해.','나 지금 아주 바빠. 놀아 줘.','나무 위에서 네가 보여.','겨울 준비 끝! 라고 하고 싶어.'],
     taps:['도토리!','볼 봐!','앗, 떨어뜨렸어.']},
-  byeol:{name:'별이',kind:'별고양이',price:200,toy:'⭐',accent:'#d9d0ff',desc:'밤에만 힘을 내는, 반짝이는 전설의 고양이',
+  byeol:{name:'별이',kind:'별고양이',price:200,toy:'⭐',accent:'#d9d0ff',sizeScale:1.0,desc:'밤에만 힘을 내는, 반짝이는 전설의 고양이',
     lines:['별빛이 내 털에 내려앉았어.','나를 만난 건 아주 특별한 일이야.','네 소원 하나쯤 들어줄 수 있어.','밤하늘은 내 고향이야.','반짝이는 건 반가움의 인사야.','우주 끝에서도 네 이름이 들려.'],
-    taps:['반짝!','소원 빌래?','별이 하나 줄게.']}
+    taps:['반짝!','소원 빌래?','별이 하나 줄게.']},
+  goldi:{name:'골디',kind:'강아지',price:150,toy:'🥏',accent:'#ffe0a6',sizeScale:1.35,desc:'복슬복슬 황금빛 털의 다정한 큰 강아지',
+    lines:['산책 가자! 공도 가져가자!','네가 오면 꼬리가 저절로 흔들려.','큰 몸으로 안아 주면 포근하지?','나는 착한 강아지야. 진짜야.','물어 오기 하면 내가 최고야!','네 옆에 딱 붙어 있을게.'],
+    taps:['멍!','한 번 더 안아 줘!','헤헤 좋아!']},
+  foldi:{name:'폴디',kind:'고양이',price:120,toy:'🐁',accent:'#d9d9e8',sizeScale:0.98,desc:'접힌 귀와 파란 눈이 매력인 회색 아기 고양이',
+    lines:['귀가 접혀 있어도 다 들려.','파란 눈에 네가 비쳐.','조용히 곁에 앉아 있을게.','…방금 간식 소리 났어?','말랑한 발바닥 만져 볼래?','네가 제일 좋아. 살며시 말할게.'],
+    taps:['냥…','발바닥 봐!','한 번 더 쓰다듬어 줘.']},
+  ppiyak:{name:'삐약',kind:'병아리',price:70,toy:'🌾',accent:'#fff2b8',sizeScale:0.60,desc:'동글동글 작고 귀여운 노란 아기 병아리',
+    lines:['삐약! 삐약!','나 지금 아주 작고 귀여워.','네 손바닥 위에 올라갈래!','꼬끼오는 아직 멀었어.','작아도 마음은 커.','보송보송한 내 털 만져 볼래?'],
+    taps:['삐약!','깃털 보송!','또 불러 줘!']}
 };
 const PET_IDS = Object.keys(PETS);
 const WALLS=[
- {id:'peach',n:'복숭아',c:0,css:'radial-gradient(#fff8 3px,transparent 4px) 0 0/26px 26px,#ffd9c2'},
+ {id:'peach',n:'홀리 크리스마스',c:0,css:"url('room_v15/holly.svg') 0 0/112px 92px,#fbf0d9"},
  {id:'mint',n:'민트',c:10,css:'radial-gradient(#fff9 3px,transparent 4px) 0 0/26px 26px,#c9f0dc'},
  {id:'sky',n:'하늘',c:10,css:'repeating-linear-gradient(90deg,#fff6 0 14px,transparent 14px 28px),#bfe3ff'},
  {id:'lav',n:'라벤더',c:15,css:'radial-gradient(#fff9 3px,transparent 4px) 0 0/26px 26px,#e3d4ff'},
@@ -442,7 +473,7 @@ const WALLS=[
  {id:'lemon',n:'레몬',c:20,css:'radial-gradient(#fff9 3px,transparent 4px) 0 0/26px 26px,#fff1a8'},
  {id:'night',n:'별밤',c:40,css:'radial-gradient(#ffffff77 1.4px,transparent 1.8px) 0 0/34px 30px,#5a5f9e'}];
 const FLOORS=[
- {id:'wood',n:'나무',c:0,css:'repeating-linear-gradient(90deg,#0000 0 62px,#0001 62px 64px),#eac28f'},
+ {id:'wood',n:'헤링본 마루',c:0,css:"url('room_v15/herring.svg') 0 0/128px 96px,#e2aa6c"},
  {id:'cream',n:'크림 카펫',c:15,css:'radial-gradient(#fff7 2px,transparent 3px) 0 0/16px 16px,#fff0d6'},
  {id:'tile',n:'분홍 타일',c:20,css:'conic-gradient(#ffd3de 25%,#fff0f4 0 50%,#ffd3de 0 75%,#fff0f4 0) 0 0/54px 54px'},
  {id:'grass',n:'잔디',c:20,css:'repeating-linear-gradient(90deg,#0000 0 10px,#0001 10px 12px),#a8e08a'},
@@ -589,8 +620,13 @@ function camFollow(dt){
 
 /* ---------- pet drawing ---------- */
 /* ---------- pet drawing : v5 4x4 스프라이트 시트 + 캔버스 ---------- */
-const PET_BASE_H = 54;               // v14: depth=1 일 때 화면 속 몸 높이(world px) — 원희 님 요청으로 v13의 108에서 정확히 절반(50%)
-const SIZE = PET_BASE_H/108;         // v14: 몸높이 배율(0.5) — 이동 속도·판정 반경·스프링 px 진폭을 몸높이에 맞춰 함께 줄인다
+const PET_BASE_H = 65;               // v15: depth=1 기준 몸높이(world px) — v14의 54에서 +20%
+const BASE_SCALE = PET_BASE_H/108;   // v15: 기준 배율(0.602)
+/* v15: 동물마다 실제 크기를 반영한 sizeScale — 현재 펫의 몸높이 배율 SIZE 하나로
+   캔버스 크기·그림자·보행 속도/기울기·말풍선·악세서리·놀이 판정이 함께 조정된다 */
+function sizeScaleOf(id){ const p=PETS[id]; return (p && p.sizeScale) || 1; }
+let SIZE = BASE_SCALE;
+function syncSize(){ SIZE = BASE_SCALE * sizeScaleOf(S && S.cur); }
 const cvEl = $('#petcv'), cvx = cvEl.getContext('2d');
 const sheetImg = {};                 // id -> HTMLImageElement (미리 디코딩)
 let walkFrame=0, animClock=0, drawnKey='', cellW=0, cellH=0;
@@ -715,7 +751,7 @@ function drawPet(force){
   const S=SPR[p.id]; if(!S) return;
   pose = poseNow();
   loadSheet(p.id);
-  const sc=(PET_BASE_H/S.bh)*depth();
+  const sc=(PET_BASE_H*sizeScaleOf(p.id)/S.bh)*depth();
   const [W,H]=cellPx(S,sc);
   wrap.style.width=W+'px'; wrap.style.height=H+'px';
   const a=anim||{row:3,col:0,mirror:false};
@@ -1119,14 +1155,14 @@ function callPet(x,y){
    · 직선이 아니라 최대 2.9 rad/s로 호를 그리며 방향을 바꾸고, 도는 방향은 82% 그대로 이어진다
    · 러그(560,1040) 둘레 반경 300×108을 한 바퀴씩 돌고, 22%는 조금 멀리 간다
    · 도착하면 0.22~0.6초(가끔 0.8~1.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
-const ROAM_SPEED=312*SIZE, ROAM_TURN=2.9;   // v14: 몸높이 반 → 순항 156 world px/s (v13과 같은 몸높이 2.89배/초·2.6Hz 박자)
+const ROAM_TURN=2.9;   // v15: 순항 속도는 매 프레임 312*SIZE*depth() — 현재 펫의 몸높이 배율(sizeScale)을 따라간다
 const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=300, ROAM_RY=108;
 let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
 let roamHold=0, roamSpin=Math.random()<.5?1:-1;
 function gaitHzFor(sp){
   /* v14: 보행 주기는 '몸높이당 속도'에 √로 붙는다 — v13 순항(몸높이 108에서 312px/s = 2.89몸높이/초)의 2.6Hz를
      몸높이 54에서도 그대로 지킨다 (속도 156px/s · 몸높이 54 → 2.6Hz, 보폭도 몸높이 비율 그대로) */
-  const bh=PET_BASE_H*depth();
+  const bh=PET_BASE_H*sizeScaleOf(P()?P().id:S.cur)*depth();
   return clamp(2.6*Math.sqrt(Math.max(sp,40*SIZE)/(bh*(312/108))), 1.15, 3.0);
 }
 /* 사용자가 만지거나, 자거나, 다른 이동·놀이·애교 중이면 산책하지 않는다 */
@@ -1163,7 +1199,7 @@ function roamMove(dt){
   }
   const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
   if(d<6*SIZE){ vx*=0.3; vy*=0.3; roamRest(); return; }   // 도착 — 남은 속도는 빠르게 지운다(미끄러짐 방지)
-  const base=ROAM_SPEED*depth();
+  const base=312*SIZE*depth();   // v15: 현재 펫의 몸높이 배율 기준 순항 속도
   const want=Math.min(base, (d*3.0+26)*SIZE);    // v14: 감속 거리·최소 속도도 몸높이 배율에 맞춤(GIF의 0.4초 감속)
   const sp=Math.hypot(vx,vy);
   if(Math.hypot(px-ROAM_CX, py-ROAM_CY)>620){ roamRest(); return; }   // 러그에서 너무 멀어지면 쉬었다가 새 목표로
@@ -1718,13 +1754,13 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); isWalking=false; resetRig(); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
+function placePet(){ syncSize(); px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); isWalking=false; resetRig(); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 /* ---------- friend thumbnails (v11) ----------
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
    그래도 못 뜨면 카드가 보일 때·스크롤할 때 한 번씩 다시 시도한다. */
 const thumbImg={};
-const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216]};
+const THUMB_DIM={cloud:[196,215],cheese:[190,215],bori:[177,217],mong:[199,213],mochi:[138,217],pong:[188,217],lulu:[176,217],hodu:[190,218],byeol:[171,216],goldi:[171,215],foldi:[184,211],ppiyak:[164,217]};
 function preloadThumbs(){
   for(const id of PET_IDS){
     if(thumbImg[id]) continue;
@@ -1839,7 +1875,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v14) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v15) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2071,6 +2107,7 @@ function starter(){
 let started=false;
 function start(first){
   if(!P()) return;
+  syncSize();
   ensureDaily();
   tickPet(); preloadPet(P().id); applyRoom(); layout(); refresh(); save();
   if(!started){
@@ -2123,6 +2160,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 
 /* tiny boot */
+syncSize();
 ensureDaily();
 requestAnimationFrame(frame);
 applyRoom(); layout(); preloadThumbs();
@@ -2157,7 +2195,7 @@ window.MP = {
   setState(o){ Object.assign(S,o); save(); refresh(); },
   teleport(x,y){ px=clampX(x); py=clampY(y); snapCam(); drawPet(); },
   setFace(f){ resetAngle(f>=0?0:Math.PI); },
-  state(){ return {px,py,vx,vy,pose,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},vis:+visAngle.toFixed(3),ring:ringIdx,ringCell:RING[ringIdx],tgtAngle:+(Math.hypot(vx,vy)>2?Math.atan2(vy,vx):visAngle).toFixed(3),spin:ringSpin,upMirror:anim.mirror,fadeDur,fadeAge:fadeDur?Math.round(NOW()-fadeT0):null,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)}}; },
+  state(){ return {px,py,vx,vy,pose,busy,picked,aim:!!aim,feather:!!feather,cute:NOW()<cuteUntil,mv:mv&&{x:mv.x,y:mv.y,speed:mv.speed},vis:+visAngle.toFixed(3),ring:ringIdx,ringCell:RING[ringIdx],tgtAngle:+(Math.hypot(vx,vy)>2?Math.atan2(vy,vx):visAngle).toFixed(3),spin:ringSpin,upMirror:anim.mirror,fadeDur,fadeAge:fadeDur?Math.round(NOW()-fadeT0):null,frames:window.__f||0,diag:diag.slice(-5),cookies:S.cookies,hearts:S.hearts,lv:P()&&P().lv,pets:Object.keys(S.pets),cur:S.cur,gaitHz:+gaitHz.toFixed(2),walkPhase:+walkPhase.toFixed(2),roam:{state:roam.state,x:Math.round(roam.x),y:Math.round(roam.y),t:+roam.t.toFixed(2)},size:+SIZE.toFixed(4),sizeScale:sizeScaleOf(S.cur),petH:PET_BASE_H*sizeScaleOf(S.cur)}; },
   /* 모션 검사용: 지정한 시간 동안 실제로 그려진 칸(row/col)을 모아 돌려준다 */
   probe(ms=1200,step=70){
     const out=[]; const t0=NOW();
