@@ -1214,13 +1214,9 @@ function updateMotion(now,dt){
   // ---- 방향 전환 (v9): 연속 각도 회전 ----
   updateAngle(now,dt,walking);
 
-  // ---- v12: Motion 스프링 리그 — 호흡·보행 탄성·관성 기울기·반응 ----
+  // ---- v13: Motion 스프링 리그 — 호흡·보행 탄성(완화)·관성 기울기·반응 ----
   stepRig(now);
-  if(walking!==isWalking){
-    if(walking){ rigClip('sq', -0.06, {stiffness:700, damping:22, mass:.6}); rigClip('lift', 2.5, {stiffness:520, damping:16, mass:.7}); }
-    else if(!picked) rigLand();
-  }
-  isWalking=walking;
+  isWalking=walking;   // v13: 걷기 시작/멈춤의 스프링 임팩트 제거 — wWalk 스프링 가중치가 부드럽게 이어 준다
   let gaitBobN=0, gaitSway=0, gaitTilt=0, walkK=0;
   if(walking){
     /* v8: 보행 주기는 속도에 √로 붙는다 (GIF 2.56Hz @ 순항) */
@@ -1228,21 +1224,18 @@ function updateMotion(now,dt){
     walkPhase += gaitHz*dt;
     const cyc = walkPhase*Math.PI*2;
     walkK = clamp(speed/300, 0.35, 1.25);
-    gaitBobN = 0.5 - 0.5*Math.cos(cyc*4);        // 0 = 발이 땅에 닿는 순간, 1 = 몸이 가장 높은 순간
+    gaitBobN = 0.5 - 0.5*Math.cos(cyc*4);        // 0 = 발이 땅에 닿는 순간, 1 = 몸이 가장 높은 순간 (미세 무게중심 이동용)
     gaitSway = Math.sin(cyc);
-    gaitTilt = Math.sin(cyc)*1.5;
+    gaitTilt = Math.sin(cyc)*0.65;               // v13: ±0.65° 아주 부드러운 보행 스웨이
     walkFrame = Math.floor(walkPhase*4)%4;
     lastStepAt = NOW();
-    /* v12: 발이 땅에 닿을 때마다 작은 스프링 임팩트 — 몸에 무게가 실린다 */
-    const stepIdx = Math.floor(walkPhase*2);
-    if(stepIdx!==gaitImpactStep){ gaitImpactStep=stepIdx;
-      rigClip('sq', -0.035*walkK, {stiffness:620, damping:15, mass:.6});
-      rigClip('lift', 2.2*walkK, {stiffness:520, damping:17, mass:.7});
-    }
+    /* v13: 발 디딜 때마다 넣던 스프링 임팩트(lift 2.2px·sq -3.5%)는 제거 —
+       발은 바닥에 붙은 채 매끄럽게 걷는다 */
+    gaitImpactStep = Math.floor(walkPhase*2);
     if(!(roam.state==='walk' && !mv)){ walkSec += dt; if(walkSec>=1){ const s1=Math.floor(walkSec); walkSec-=s1; bumpDaily('walk', s1); } }   // v8: 자유 산책은 '산책 미션'에 산입하지 않는다(사용자와 함께 걸은 시간만)
   }
-  /* 상태 전환도 같은 스프링으로 — 걷기/애교/잠이 툭 끊기지 않는다 */
-  rigWeight('walk', walking?1:0, {stiffness:240, damping:24, mass:.8});
+  /* 상태 전환도 같은 스프링으로 — 걷기/애교/잠이 툭 끊기지 않는다 (v13: 걷기 가중치는 오버슈트 없는 임계 감쇠) */
+  rigWeight('walk', walking?1:0, {stiffness:200, damping:28, mass:.85});
   rigWeight('cute', (!walking && !picked && !p.sleeping && now<cuteUntil)?1:0, {stiffness:300, damping:20, mass:.7});
   rigWeight('sleep', p.sleeping?1:0, {stiffness:90, damping:18, mass:1});
   const wWalk=clamp(rigW('walk'),-0.04,1.08), wCute=clamp(rigW('cute'),0,1.08), wSleep=clamp(rigW('sleep'),0,1.08);
@@ -1273,35 +1266,36 @@ function updateMotion(now,dt){
   const lifeSway = (Math.sin(tSec/2.1) + 0.55*Math.sin(tSec/3.4+1.1) + 0.3*Math.sin(tSec/1.3+.4))*0.55*idleK;
   const lifeTilt = (Math.sin(tSec/2.6+.5) + 0.5*Math.sin(tSec/4.1))*0.55*idleK;
 
-  /* 걷기/달리기: 보폭에 맞춘 통통 튀는 스쿼시&스트레치 */
+  /* 걷기/달리기 (v13): 과한 통통 튐 제거 — 발은 바닥을 밟고, 무게중심만 2~3px 이하로 아주 미세하게 오르내린다 */
   const bh = parseFloat(wrap.style.height)||120;
-  const gaitLift = (gaitBobN-0.35)*bh*0.050*walkK*wWalk;
-  const gaitSq = (gaitBobN-0.5)*0.105*walkK*wWalk;
-  const swayPx = gaitSway*bh*0.017*walkK*wWalk + lifeSway + rig.sway;
+  const gaitLift = (gaitBobN-0.5)*bh*0.017*walkK*wWalk;   // v13: 최대 약 ±1px(달리기 ±1.4px) — v12의 5.0% 호핑에서 대폭 완화
+  const gaitSq = (gaitBobN-0.5)*0.018*walkK*wWalk;        // v13: ±0.9%(달려도 ±1.2%) — v12의 10.5% 스쿼시에서 완화
+  const swayPx = gaitSway*bh*0.012*walkK*wWalk + lifeSway + rig.sway;
 
-  /* 기울기: 속도 관성 + 가속도 + 회전 원심 + 보행 스웨이 */
+  /* 기울기: 속도 관성 + 가속도 + 회전 원심 + 보행 스웨이 — v13: 걷기 합계를 ±2.4° 이내로 묶는다 */
   const ax=(vx-prevVx)/Math.max(dt,1e-3);
   const angV=angDiff(prevVisA,visAngle)/Math.max(dt,1e-3);
   prevVx=vx; prevVy=vy; prevVisA=visAngle;
-  const velLean = clamp(vx/330,-1,1)*6.2*wWalk;
-  const accLean = clamp(ax/1400,-1,1)*2.4*wWalk;
-  const turnBank = -clamp(angV/4.2,-1,1)*3.2*wWalk;
-  let tilt = velLean + accLean + turnBank + gaitTilt*wWalk + lifeTilt + rig.tilt;
+  const velLean = clamp(vx/330,-1,1)*1.35*wWalk;
+  const accLean = clamp(ax/1600,-1,1)*0.55*wWalk;
+  const turnBank = -clamp(angV/4.2,-1,1)*0.8*wWalk;
+  const walkTilt = clamp(velLean + accLean + turnBank + gaitTilt*wWalk, -2.4, 2.4);
+  let tilt = walkTilt + lifeTilt + rig.tilt;
   if(picked) tilt = clamp(vx/40,-12,12) + rig.tilt;
   if(p.sleeping) tilt += -6*wSleep;
 
-  /* 최종 스쿼시&스트레치 (부피 보존: 세로가 늘면 가로가 줄어든다) */
+  /* 최종 스쿼시&스트레치 (부피 보존: 세로가 늘면 가로가 줄어든다) — v13 보행 중 세로 ±1.5% 이내 */
   let sy = 1 + breathY + gaitSq + rig.sq + (picked?0.03:0);
-  sy += clamp(-vy/1500,-0.03,0.03)*wWalk;            // 위로 갈 땐 살짝 길게, 아래로 올 땐 살짝 납작
+  sy += clamp(-vy/2600,-0.004,0.004)*wWalk;          // v13: 위/아래 이동 미세 원근만(±0.4%)
   sy = clamp(sy, 0.72, 1.34);
   const sx = picked ? 1-(sy-1)*0.5 : 1-(sy-1)*0.72;
   const liftPx = gaitLift + rig.lift + rig.jumpLift;
   motionEl.style.transform = `translate(${swayPx.toFixed(2)}px,${(-liftPx).toFixed(2)}px) rotate(${(tilt+rig.spin).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
-  /* 발밑 그림자 — 높이·속도·착지에 맞춰 크기·투명도·위치가 실시간으로 따라온다 */
+  /* 발밑 그림자 (v13) — 바닥에 붙은 발을 따라 매끄럽게: 속도에 맞춰 넓어지고, 좌우 스웨이를 살짝 늦게 따라온다 */
   const airSrc = clamp((Math.max(0,rig.jumpLift)+Math.max(0,gaitLift)+Math.max(0,rig.lift))/30, 0, 1);
   const shW = 0.70 + 0.20*clamp(speed/330,0,1)*wWalk - 0.32*airSrc - 0.16*rig.shadow;
-  const shX = clamp(-vx*0.015,-9,9);
+  const shX = clamp(-vx*0.015,-9,9) + gaitSway*bh*0.005*walkK*wWalk;
   shadowEl.style.width = Math.round(bh*Math.max(0.3,shW))+'px';
   shadowEl.style.height = Math.max(7, Math.round(bh*0.125*(1-0.22*airSrc)))+'px';
   shadowEl.style.opacity = String(clamp(0.58 - 0.32*airSrc - 0.10*rig.shadow, .12, .66));
@@ -1839,7 +1833,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v12) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v13) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
