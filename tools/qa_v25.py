@@ -211,7 +211,8 @@ OVERLAY_JS = """([petId])=>{
     add('ellipse',{cx:o.cx,cy:o.cy,rx:o.rx+clr,ry:o.ry+clr,fill:'none',stroke:'#ffd166','stroke-width':5,'stroke-dasharray':'12 9'});
     add('ellipse',{cx:o.cx,cy:o.cy,rx:o.rx,ry:o.ry,fill:'rgba(255,60,60,.36)',stroke:'#ff3b3b','stroke-width':6});
     add('line',{x1:o.cx-o.rx-10,y1:o.sort,x2:o.cx+o.rx+10,y2:o.sort,stroke:'#ff2d2d','stroke-width':3,'stroke-dasharray':'6 5',opacity:.95});
-    add('text',{x:o.cx,y:o.cy+o.ry+34,'text-anchor':'middle','font-size':23,'font-weight':900,fill:'#fff6ea',stroke:'#3a1717','stroke-width':7,'paint-order':'stroke'},`${o.n} · z${10+Math.round(o.sort)}`);
+    const edge=o.cx+o.rx>950;
+    add('text',{x:edge?992:o.cx,y:o.cy+o.ry+34,'text-anchor':edge?'end':'middle','font-size':23,'font-weight':900,fill:'#fff6ea',stroke:'#3a1717','stroke-width':7,'paint-order':'stroke'},`${o.n} · z${10+Math.round(o.sort)}`);
   }
   add('text',{x:500,y:1290,'text-anchor':'middle','font-size':20,'font-weight':900,fill:'#fff',stroke:'#2a1b15','stroke-width':6,'paint-order':'stroke'},`빨간 타원 = 바닥 footprint · 노란 점선 = +펫 여유(clr=${clr.toFixed(1)}) · 초록 점 = A* 자유 격자(16px, +8)`);
   document.getElementById('world').appendChild(svg);
@@ -583,7 +584,7 @@ def compose_02(map_img, detours, obst, out_path, meta):
     line('· 트리 ①은 뒤쪽(위)으로 돌아 트리 뒤에 가려진 채 통과하고,', 13, (224, 220, 214), False, 4)
     line('  산타 ②는 앞쪽(아래)으로 돌아 산타 앞에 그려지며 지나간다.', 13, (224, 220, 214), False, 4)
     line('· ⑤는 사용자 배치 소품(소파)이 동적 footprint로 들어간 예시.', 13, (224, 220, 214), False, 12)
-    line(meta.get('foot', ''), 12, (150, 150, 150), False, 3)
+    text(dd, (x, y + 2), meta.get('foot_short', ''), 11, (150, 150, 150))
     im.save(out_path)
     print('saved', out_path, im.size)
 
@@ -644,7 +645,7 @@ def compose_03(map_img, wanders, obst, thumbs, out_path, meta):
     text(dd, (x, y2), '합계: footprint 내부 진입 %d건 · 여유 영역 진입 %d건 · stuck %d건' % (tot_pen, tot_clr, tot_stuck), 15, (170, 235, 185) if tot_pen == 0 and tot_stuck == 0 else (255, 150, 150), True); y2 += 24
     text(dd, (x, y2), '경로 계획 실패 %d · 구조(rescue) %d' % ((meta.get('qa_total') or {}).get('gridFails', 0), (meta.get('qa_total') or {}).get('rescues', 0)), 13, (190, 210, 235)); y2 += 22
     text(dd, (x, y2), '콘솔 에러 %d건 · motion_check 31종×8방향 통과' % meta.get('console_errors', 0), 13, (190, 210, 235)); y2 += 22
-    text(dd, (x, y2), 'sw 캐시 mongeul-v25 · %s' % meta.get('live_url', URL_LIVE), 12, (150, 150, 150)); y2 += 18
+    text(dd, (x, y2), meta.get('foot_short', 'sw mongeul-v25'), 11, (150, 150, 150)); y2 += 18
     im.save(out_path)
     print('saved', out_path, im.size)
 

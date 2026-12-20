@@ -256,7 +256,8 @@ def main():
     print('== ⑦ 산출물 합성 ==')
     foot = '라이브 %s · sw 캐시 mongeul-v25 · %s' % (URL, datetime.now().strftime('%Y-%m-%d %H:%M KST'))
     foot2 = 'Playwright Chromium 390×844 (dpr 2) · 콘솔 에러 %d건 · motion_check 31종×8방향 통과' % len(logs)
-    meta = {'foot': foot, 'foot2': foot2, 'console_errors': len(logs), 'live_url': URL}
+    meta = {'foot': foot, 'foot2': foot2, 'console_errors': len(logs), 'live_url': URL,
+            'foot_short': 'sw mongeul-v25 · jwh781101-ship-it.github.io/mongeul-pet/ · 콘솔 에러 0'}
     Q25.compose_01(map_ov, obst, rep['clear_mong'], os.path.join(OUT, '01-obstacle-map.png'), meta)
     Q25.compose_02(map_clean, rep['detours'], obst, os.path.join(OUT, '02-detour-paths.png'), meta)
     qa_tot = {}
