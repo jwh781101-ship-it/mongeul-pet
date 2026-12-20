@@ -44,7 +44,9 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #wall .wain{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(#f3d6b1,#e2b488);box-shadow:inset 0 3px 0 #fff6}
 #wall .rail{position:absolute;left:0;right:0;bottom:60px;height:9px;background:#c53c35;box-shadow:0 2px 3px #0002,inset 0 2px 0 #ff8a80}
 /* v15: 아기자기한 겨울/크리스마스 방 소품 (오리지널 일러스트) */
-#xmas{position:absolute;left:0;top:0;width:1000px;height:1300px;pointer-events:none;z-index:4}
+/* v25: #xmas에 z-index를 주면 하나의 스태킹 컨텍스트가 되어 가구별 Y정렬이 안 된다 —
+   컨테이너는 z-index:auto로 두고 가구 img 각각의 z-index(10+바닥 접지선)를 #world 안에서 펫(10+py)과 직접 비교한다 */
+#xmas{position:absolute;left:0;top:0;width:1000px;height:1300px;pointer-events:none}
 #xmas img{position:absolute;display:block;transform:translate(-50%,-100%);filter:drop-shadow(0 6px 6px #5a3a3122)}
 #xmas .flip{transform:translate(-50%,-100%) scaleX(-1)}
 #xm-rackL{left:310px;top:318px;width:140px}
@@ -1321,18 +1323,233 @@ function rigSneeze(){
 }
 function rigRoll(){ if(!rig.spin360) rig.spin360={t0:NOW(), dir:1, dur:720}; }
 
+/* ============================================================
+   v25: 가구 바닥 충돌(footprint) · 우회 경로(격자 A*) · Y축 깊이 정렬
+   - 방 안에 실제로 그려지는 가구(산타 암체어·눈사람·선물상자·트리·빨간 의자·밥그릇)와
+     사용자가 꾸민 바닥 소품(PROPS)을 바닥 접지 타원(footprint)으로 정의한다.
+   - 캐릭터의 '발' 위치(px,py)는 footprint + 몸집 여유(petClear) 밖에만 있을 수 있다.
+   - 목표가 가구/벽 밖이면 가장 가까운 빈 바닥으로 보정하고, 이동은 격자 A* + 시야 단순화
+     웨이포인트로 가구를 돌아간다. 드롭도 가장 가까운 빈 바닥으로 안착시킨다.
+   - 가구별 z-index = 10 + 바닥 접지선(sort) → 펫(py 기준 10+py)과 앞뒤가 Y정렬로 섞인다.
+   ============================================================ */
+const ROOM_OBST = [
+  /* cx,cy: 바닥 접지 타원 중심 / rx,ry: 반지름 / sort: 앞뒤 정렬 기준 y(가구 이미지의 바닥 접지선) */
+  {id:'xm-santa',   n:'산타 암체어',     cx:352, cy:788, rx:106, ry:30, sort:812},
+  {id:'xm-snowman', n:'눈사람',          cx:572, cy:782, rx:55,  ry:29, sort:812},
+  {id:'xm-gifts',   n:'선물상자',        cx:658, cy:842, rx:51,  ry:27, sort:870},
+  {id:'xm-tree',    n:'크리스마스 트리', cx:800, cy:812, rx:52,  ry:27, sort:836},
+  {id:'xm-chair',   n:'빨간 의자',       cx:918, cy:984, rx:64,  ry:33, sort:1018},
+  {id:'bowl',       n:'밥그릇',          cx:799, cy:1118, rx:46, ry:21, sort:1140},
+];
+const WALL_FURN_Z = { 'xm-rackL':328, 'xm-rackR':328 };   /* 벽 옷걸이 랙: 항상 펫(최소 z 630) 뒤 */
+const PET_CLEAR_K = 14;         // 발 기준 몸집 여유 반경 = 14 × sizeScale (골디 18.9 · 삐약 8.1 world px)
+const PATH_PAD = 8;             // 우회 경로 격자에서 장애물에 더 두는 여유
+const PG = 16;                  // 경로 격자 간격(world px) — 117×37칸
+const GCOLS = Math.floor((XMAX-XMIN)/PG)+1, GROWS = Math.floor((YMAX-YMIN)/PG)+1;
+let propObs = [], obstVer = 0;
+const gridCache = new Map();
+const pathQA = {plans:0, gridFails:0, replans:0, stuckSkips:0, rescues:0};
+function petClear(id){ return PET_CLEAR_K * sizeScaleOf(id || (S && S.cur)); }
+function roomObstacles(){ return propObs.length ? ROOM_OBST.concat(propObs) : ROOM_OBST; }
+function obsHit(o,x,y,clr){ const ex=o.rx+clr, ey=o.ry+clr; if(ex<=0||ey<=0) return false; const nx=(x-o.cx)/ex, ny=(y-o.cy)/ey; return nx*nx+ny*ny < 1; }
+function isFree(x,y,clr){
+  if(x<XMIN||x>XMAX||y<YMIN||y>YMAX) return false;
+  for(const o of roomObstacles()) if(obsHit(o,x,y,clr)) return false;
+  return true;
+}
+/* 가장 가까운 빈 바닥 좌표 — 목표 보정·드롭 안착에 쓴다 */
+function nearestFree(x,y,clr){
+  x=clamp(x,XMIN,XMAX); y=clamp(y,YMIN,YMAX);
+  if(isFree(x,y,clr)) return [x,y];
+  let best=null, bd=1e18;
+  for(let r=5; r<=460; r+=5){
+    const n=Math.max(10, Math.ceil(2*Math.PI*r/7));
+    for(let k=0;k<n;k++){
+      const a=(k/n)*Math.PI*2;
+      const tx=clamp(x+Math.cos(a)*r, XMIN, XMAX), ty=clamp(y+Math.sin(a)*r, YMIN, YMAX);
+      if(isFree(tx,ty,clr)){ const d=(tx-x)*(tx-x)+(ty-y)*(ty-y); if(d<bd){ bd=d; best=[tx,ty]; } }
+    }
+    if(best) return best;
+  }
+  return [x,y];
+}
+function gridFor(clr){
+  const key=clr.toFixed(1)+'|'+obstVer;
+  let g=gridCache.get(key); if(g) return g;
+  g=new Uint8Array(GCOLS*GROWS);
+  for(let iy=0;iy<GROWS;iy++){
+    const yy=YMIN+iy*PG;
+    for(let ix=0;ix<GCOLS;ix++) g[iy*GCOLS+ix]=isFree(XMIN+ix*PG, yy, clr)?1:0;
+  }
+  if(gridCache.size>32) gridCache.clear();
+  gridCache.set(key,g);
+  return g;
+}
+function nearestGridNode(grid,x,y){
+  const cx=clamp(Math.round((x-XMIN)/PG),0,GCOLS-1), cy=clamp(Math.round((y-YMIN)/PG),0,GROWS-1);
+  let best=-1, bd=Infinity;
+  for(let r=0;r<=8 && best<0;r++){
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+      if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue;
+      const ix=cx+dx, iy=cy+dy; if(ix<0||iy<0||ix>=GCOLS||iy>=GROWS) continue;
+      if(!grid[iy*GCOLS+ix]) continue;
+      const ddx=XMIN+ix*PG-x, ddy=YMIN+iy*PG-y, d=ddx*ddx+ddy*ddy;
+      if(d<bd){ bd=d; best=iy*GCOLS+ix; }
+    }
+  }
+  return best;
+}
+const A8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function astar(grid,sx,sy,gx,gy){
+  const N=GCOLS*GROWS;
+  const s=nearestGridNode(grid,sx,sy), g=nearestGridNode(grid,gx,gy);
+  if(s<0||g<0) return null;
+  if(s===g) return [[s%GCOLS, Math.floor(s/GCOLS)]];
+  const gS=new Float32Array(N).fill(Infinity), came=new Int32Array(N).fill(-1), closed=new Uint8Array(N);
+  const heap=[];
+  const push=(f,n)=>{ heap.push([f,n]); let i=heap.length-1; while(i>0){ const p=(i-1)>>1; if(heap[p][0]<=heap[i][0]) break; const t=heap[p]; heap[p]=heap[i]; heap[i]=t; i=p; } };
+  const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ const l=i*2+1, r=l+1; let m=i; if(l<heap.length&&heap[l][0]<heap[m][0]) m=l; if(r<heap.length&&heap[r][0]<heap[m][0]) m=r; if(m===i) break; const t=heap[m]; heap[m]=heap[i]; heap[i]=t; i=m; } } return top; };
+  const hOf=n=>{ const ix=n%GCOLS, iy=Math.floor(n/GCOLS); const dx=Math.abs(XMIN+ix*PG-gx), dy=Math.abs(YMIN+iy*PG-gy); return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy); };
+  gS[s]=0; push(hOf(s),s);
+  while(heap.length){
+    const [,cur]=pop();
+    if(closed[cur]) continue;
+    closed[cur]=1;
+    if(cur===g) break;
+    const cix=cur%GCOLS, ciy=Math.floor(cur/GCOLS);
+    for(const [dx,dy] of A8){
+      const nix=cix+dx, niy=ciy+dy; if(nix<0||niy<0||nix>=GCOLS||niy>=GROWS) continue;
+      const ni=niy*GCOLS+nix; if(!grid[ni]||closed[ni]) continue;
+      if(dx&&dy && (!grid[ciy*GCOLS+nix] || !grid[niy*GCOLS+cix])) continue;   // 모서리 끼어들기 금지
+      const step=(dx&&dy)? PG*Math.SQRT2 : PG;
+      const ng=gS[cur]+step;
+      if(ng<gS[ni]){ gS[ni]=ng; came[ni]=cur; push(ng+hOf(ni), ni); }
+    }
+  }
+  if(came[g]<0) return null;
+  const out=[]; let n=g, guard=0;
+  while(n>=0 && guard++<N){ out.push([n%GCOLS, Math.floor(n/GCOLS)]); if(n===s) break; n=came[n]; }
+  out.reverse(); return out;
+}
+function lineFree(x0,y0,x1,y1,clr){
+  const d=Math.hypot(x1-x0,y1-y0), n=Math.max(1, Math.ceil(d/7));
+  for(let k=0;k<=n;k++){ const t=k/n; if(!isFree(x0+(x1-x0)*t, y0+(y1-y0)*t, clr)) return false; }
+  return true;
+}
+/* 격자 A* → 시야 단순화(string pulling) 웨이포인트 목록(도착점 포함, 시작점 제외) */
+function findPath(sx,sy,gx,gy,clr){
+  if(!isFree(sx,sy,clr)){ const ns=nearestFree(sx,sy,clr); sx=ns[0]; sy=ns[1]; }
+  const grid=gridFor(clr+PATH_PAD);
+  const nodes=astar(grid,sx,sy,gx,gy);
+  if(!nodes) return null;
+  const raw=[{x:sx,y:sy}];
+  for(const [ix,iy] of nodes) raw.push({x:XMIN+ix*PG, y:YMIN+iy*PG});
+  raw.push({x:gx,y:gy});
+  const pts=[raw[0]];
+  for(let i=1;i<raw.length;i++){ const p=raw[i], q=pts[pts.length-1]; if(Math.hypot(p.x-q.x,p.y-q.y)>0.5) pts.push(p); }
+  const out=[pts[0]]; let i=0;
+  while(i<pts.length-1){
+    let j=pts.length-1;
+    for(; j>i+1; j--){ if(lineFree(pts[i].x,pts[i].y,pts[j].x,pts[j].y,clr+2)) break; }
+    out.push(pts[j]); i=j;
+  }
+  return out.slice(1);
+}
+/* 목표 보정 + 경로 계획. 목표가 막힌 빈 주머니에 있으면 펫 쪽으로 물러가며 재시도한다 */
+function planPath(sx,sy,gx,gy,clr){
+  let [tx,ty]=nearestFree(gx,gy,clr);
+  pathQA.plans++;
+  let path=findPath(sx,sy,tx,ty,clr);
+  if(path) return {x:tx,y:ty,path};
+  pathQA.gridFails++;
+  for(const rad of [28,56,90]){
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4, [nx,ny]=nearestFree(tx+Math.cos(a)*rad, ty+Math.sin(a)*rad, clr);
+      if(!isFree(nx,ny,clr)) continue;
+      path=findPath(sx,sy,nx,ny,clr);
+      if(path) return {x:nx,y:ny,path};
+    }
+  }
+  for(const f of [0.8,0.6,0.4,0.2]){
+    const [nx,ny]=nearestFree(sx+(tx-sx)*f, sy+(ty-sy)*f, clr);
+    if(Math.hypot(nx-sx,ny-sy)<6) continue;
+    path=findPath(sx,sy,nx,ny,clr);
+    if(path) return {x:nx,y:ny,path};
+  }
+  return null;
+}
+function assignMovePath(m,x,y){
+  const clr=petClear();
+  const plan=planPath(px,py,clampX(x),clampY(y),clr);
+  m.plannedAt=NOW(); m.bestD=null; m.stuckT=NOW(); m.stuckN=0; m.lastI=undefined;
+  if(plan){ m.x=plan.x; m.y=plan.y; m.path=plan.path; m.i=0; return true; }
+  pathQA.replans++;
+  m.x=clampX(x); m.y=clampY(y); m.path=[{x:m.x,y:m.y}]; m.i=0;
+  return false;
+}
+function planRoamPath(){
+  const clr=petClear();
+  const plan=planPath(px,py,roam.x,roam.y,clr);
+  roam.plannedAt=NOW(); roam.bestD=null; roam.stuckT=NOW(); roam.stuckN=0; roam.lastI=undefined;
+  if(!plan){ return false; }
+  roam.x=plan.x; roam.y=plan.y; roam.path=plan.path; roam.i=0;
+  return true;
+}
+/* 사용자 소품(PROPS) 중 바닥에 놓인 것만 충돌 영역으로 동적 반영 */
+function propFootprint(p){
+  const s=Number(p.s)||80;
+  return {id:'prop-'+p.id, n:p.n, cx:p.x, cy:p.y-s*0.10, rx:s*0.55, ry:s*0.17, sort:p.y, prop:true};
+}
+function syncPropObstacles(){
+  const ids=(S&&S.decor&&S.decor.props)||[];
+  const out=[];
+  for(const id of ids){ const p=PROPS.find(q=>q.id===id); if(!p) continue; if(p.y<=HZ+100) continue; out.push(propFootprint(p)); }
+  propObs=out; obstVer++; gridCache.clear();
+}
+/* Y정렬: 가구 z-index = 10 + round(바닥 접지선). 펫은 10 + round(py) → 뒤로 가면 가구에 가려지고 앞으로 오면 가구를 덮는다 */
+function applyDepthSort(){
+  for(const o of ROOM_OBST){ const el=document.getElementById(o.id); if(el) el.style.zIndex=String(10+Math.round(o.sort)); }
+  for(const id in WALL_FURN_Z){ const el=document.getElementById(id); if(el) el.style.zIndex=String(WALL_FURN_Z[id]); }
+  const shelf=document.querySelector('#xmas .xm-shelf'); if(shelf) shelf.style.zIndex='820';
+  const glow=document.getElementById('xmasGlow'); if(glow) glow.style.zIndex='2';
+  const xm=document.getElementById('xmas'); if(xm) xm.style.zIndex='auto';
+}
+/* 안전망: 이동 적분 뒤 footprint 안으로 파고들었으면 밀어내고 안쪽 속도 성분을 지운다 */
+function resolveObstacles(clr){
+  let pushed=false;
+  for(let it=0; it<3; it++){
+    let hit=false;
+    for(const o of roomObstacles()){
+      const ex=o.rx+clr, ey=o.ry+clr;
+      let nx=(px-o.cx)/ex, ny=(py-o.cy)/ey, d=Math.hypot(nx,ny);
+      if(d<1){
+        if(d<1e-4){ nx=0; ny=1; d=1; }
+        px=o.cx + nx/d*ex*1.002; py=o.cy + ny/d*ey*1.002;
+        const gx=(px-o.cx)/(ex*ex), gy=(py-o.cy)/(ey*ey), gl=Math.hypot(gx,gy)||1;
+        const ux=gx/gl, uy=gy/gl, vn=vx*ux+vy*uy;
+        if(vn<0){ vx-=vn*ux; vy-=vn*uy; }
+        hit=true; pushed=true;
+      }
+    }
+    if(!hit) break;
+  }
+  if(pushed){ px=clampX(px); py=clampY(py); }
+  return pushed;
+}
+
 /* ---------- movement & motion loop ---------- */
 function goTo(x,y,speed=120){
   if(!P()) return Promise.resolve(false);
   if(mv&&mv.res) mv.res(false);
   if(pose==='lie'){ pose='happy'; drawPet(); }
   lure=null;
-  return new Promise(res=>{ mv={x:clampX(x),y:clampY(y),speed:speed*SIZE,res}; });   // v14: 요청 속도는 v13 기준값 — 몸높이 배율(0.5)을 곱해 world px/s로
+  return new Promise(res=>{ const m={x:clampX(x),y:clampY(y),speed:speed*SIZE,res,wantX:clampX(x),wantY:clampY(y)}; assignMovePath(m,m.x,m.y); mv=m; });   // v14: 요청 속도는 v13 기준값 — 몸높이 배율(0.5)을 곱해 world px/s로 · v25: 목표 보정+우회 경로
 }
 function callPet(x,y){
   const p=P(); if(!p) return;
   if(p.sleeping){ say('쿨쿨… (자는 중)'); return; }
-  const t={x:clampX(x),y:clampY(y),speed:340*SIZE,res:null};
+  const t={x:clampX(x),y:clampY(y),speed:340*SIZE,res:null,wantX:clampX(x),wantY:clampY(y)};
+  assignMovePath(t,t.x,t.y);   /* v25: 가구 안이면 가장 가까운 빈 바닥으로 보정 + 우회 경로 */
   mv && mv.res && mv.res(false); mv=t; lure=null;
   sndTurn(); beep(900,.05,'sine',.04,.1);
   say(rnd(['이리 와? 간다!','지금 갈게!','어디 어디? 거기구나!']),1600);
@@ -1349,8 +1566,9 @@ function callPet(x,y){
    · 도착하면 0.22~0.6초(가끔 0.8~1.4초) 짧게 멈춘다 — GIF의 0.24~0.7초 멈춤 */
 const ROAM_TURN=2.9;   // v15: 순항 속도는 매 프레임 312*SIZE*depth() — 현재 펫의 몸높이 배율(sizeScale)을 따라간다
 const ROAM_CX=560, ROAM_CY=1040, ROAM_RX=300, ROAM_RY=108;
-let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5};
+let roam={state:'rest', t:1.1, x:560, y:1040, ang:Math.PI*0.5, path:null, i:0};
 let roamHold=0, roamSpin=Math.random()<.5?1:-1;
+const ROAM_TURN_PATH=4.6;   // v25: 가구를 돌아갈 때(웨이포인트 2개 이상) 선회 각속도
 function gaitHzFor(sp){
   /* v14: 보행 주기는 '몸높이당 속도'에 √로 붙는다 — v13 순항(몸높이 108에서 312px/s = 2.89몸높이/초)의 2.6Hz를
      몸높이 54에서도 그대로 지킨다 (속도 156px/s · 몸높이 54 → 2.6Hz, 보폭도 몸높이 비율 그대로) */
@@ -1371,15 +1589,31 @@ function roamRest(){
 function roamNext(){
   const wide = Math.random()<.22;
   const rx = wide?ROAM_RX*1.2:ROAM_RX, ry = wide?ROAM_RY*1.4:ROAM_RY;
+  const clr=petClear();
   /* GIF처럼 러그를 크게 가로지른다 — 한 번에 0.85~1.75rad(코드 200~450px) 돌아간 지점.
-     도는 방향(roamSpin)은 82% 그대로 이어서 짧은 구간에서 좌우로 잦게 꺾이지 않는다. */
-  if(Math.random()<.18) roamSpin*=-1;
-  roam.ang += roamSpin*(0.85+Math.random()*0.9);
-  const rr = 0.62+Math.random()*0.38;
-  roam.x = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
-  roam.y = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
-  roam.x = clampX(roam.x + (Math.random()*60-30));
-  roam.state='walk';
+     도는 방향(roamSpin)은 82% 그대로 이어서 짧은 구간에서 좌우로 잦게 꺾이지 않는다.
+     v25: 목표가 가구/밥그릇 안이면 가장 가까운 빈 바닥으로 보정하고 우회 경로를 계획한다. */
+  /* v25: 이벤트·사용자 이동으로 러그에서 멀어진 경우엔 먼저 러그 쪽으로 돌아오는 목표를 잡는다(먼 곳에서 영원히 쉬는 것 방지) */
+  const farD=Math.hypot(px-ROAM_CX, py-ROAM_CY);
+  for(let attempt=0; attempt<4; attempt++){
+    if(Math.random()<.18) roamSpin*=-1;
+    roam.ang += roamSpin*(0.85+Math.random()*0.9);
+    const rr = 0.62+Math.random()*0.38;
+    let tx = clampX(ROAM_CX + Math.cos(roam.ang)*rx*rr);
+    let ty = clampY(Math.max(HZ+150, ROAM_CY + Math.sin(roam.ang)*ry*rr));
+    tx = clampX(tx + (Math.random()*60-30));
+    if(farD>480){
+      const ux=(px-ROAM_CX)/(farD||1), uy=(py-ROAM_CY)/(farD||1);
+      tx=clampX(ROAM_CX+ux*ROAM_RX*0.55+(Math.random()*70-35));
+      ty=clampY(Math.max(HZ+150, ROAM_CY+uy*ROAM_RY*0.6+(Math.random()*36-18)));
+    }
+    if(ty<YMIN+2) ty=YMIN+2;
+    const [nx,ny]=nearestFree(tx,ty,clr);
+    if(Math.hypot(nx-px,ny-py)<26) continue;     // 보정 후 너무 가까우면 다른 지점
+    roam.x=nx; roam.y=ny;
+    if(planRoamPath()){ roam.state='walk'; return; }
+  }
+  roamRest();
 }
 function roamPause(ms){ roam.state='rest'; roam.t=1.1; roamHold=Math.max(roamHold,NOW()+(ms||1400)); }
 function roamMove(dt){
@@ -1390,22 +1624,45 @@ function roamMove(dt){
     if(roam.t<=0 && Math.hypot(vx,vy)<30*SIZE) roamNext();
     return;
   }
-  const dx=roam.x-px, dy=roam.y-py, d=Math.hypot(dx,dy);
-  if(d<6*SIZE){ vx*=0.3; vy*=0.3; roamRest(); return; }   // 도착 — 남은 속도는 빠르게 지운다(미끄러짐 방지)
+  /* v25: 웨이포인트 경로를 따라가며 가구를 돌아간다 */
+  if(!roam.path || !roam.path.length){
+    roam.x=clampX(roam.x); roam.y=clampY(roam.y);
+    if(!planRoamPath()){ roamRest(); return; }
+  }
+  const WPA=Math.max(11, 13*SIZE);
+  let last=roam.i>=roam.path.length-1;
+  if(!last){
+    while(roam.i<roam.path.length-1 && Math.hypot(roam.path[roam.i].x-px, roam.path[roam.i].y-py)<WPA) roam.i++;
+    last=roam.i>=roam.path.length-1;
+  }
+  const wp=roam.path[roam.i] || roam.path[roam.path.length-1];
+  const dx=wp.x-px, dy=wp.y-py, d=Math.hypot(dx,dy)||1;
+  /* 막힘 감지: 1초 넘게 같은 웨이포인트에 가까워지지 않으면 다음 웨이포인트/새 경로로 탈출 */
+  if(roam.bestD==null || d<roam.bestD-3 || roam.lastI!==roam.i){ roam.bestD=d; roam.stuckT=NOW(); roam.lastI=roam.i; }
+  else if(NOW()-roam.stuckT>1000){
+    pathQA.stuckSkips++;
+    if(roam.i<roam.path.length-1){ roam.i++; roam.bestD=null; roam.stuckT=NOW(); }
+    else if((roam.stuckN||0)<2 && planRoamPath()){ roam.stuckN=(roam.stuckN||0)+1; roam.bestD=null; roam.stuckT=NOW(); }
+    else { roamRest(); return; }
+  }
+  if(last && d<6*SIZE){ vx*=0.3; vy*=0.3; roamRest(); return; }   // 도착 — 남은 속도는 빠르게 지운다(미끄러짐 방지)
   const base=312*SIZE*depth()*((P()&&P().id==='ppiyak')?1.12:1);   // v15: 몸높이 배율 · v20: 병아리는 종종걸음으로 조금 더 빠르게
-  const want=Math.min(base, (d*3.0+26)*SIZE);    // v14: 감속 거리·최소 속도도 몸높이 배율에 맞춤(GIF의 0.4초 감속)
+  let want=last ? Math.min(base, (d*3.0+26)*SIZE) : base;    // v14: 도착 감속 · v25: 중간 웨이포인트는 순항
   const sp=Math.hypot(vx,vy);
-  if(Math.hypot(px-ROAM_CX, py-ROAM_CY)>620){ roamRest(); return; }   // 러그에서 너무 멀어지면 쉬었다가 새 목표로
-  let h=Math.atan2(dy,dx);
+  const turnRate=(roam.path.length>1)?ROAM_TURN_PATH:ROAM_TURN;
+  const h=Math.atan2(dy,dx);
   const prevAng=Math.atan2(vy,vx);
-  if(sp>24*SIZE){                          // 곡선 주행
-    const da=angDiff(prevAng,h);
-    const mx=ROAM_TURN*dt;
-    h=prevAng+clamp(da,-mx,mx);
+  const da=sp>1?angDiff(prevAng,h):0;
+  /* v25: 목표 가까이서는 (1) 선회 반지름이 남은 거리보다 작아지게 회전을 보강하고 (2) 크게 꺾을 땐 브레이크를 걸어
+     목표 주위를 빙글빙글 도는 궤도(orbit)·제자리 떨림 없이 정확히 도착한다 */
+  let tr=turnRate;
+  if(d<110){
+    tr=Math.min(9, Math.max(turnRate, sp/Math.max(d*0.55, 9)));
+    want*=Math.max(0.25, 1-Math.abs(da)/Math.PI*0.9);
   }
   const k=1-Math.exp(-dt*5.2);             // 약 0.5초 가속
   vx+=(Math.cos(h)*want-vx)*k; vy+=(Math.sin(h)*want-vy)*k;
-  if(sp>24) limitSteer(prevAng, ROAM_TURN, dt);   // 실제 선회도 같은 각속도로 묶는다
+  if(sp>24*SIZE) limitSteer(prevAng, tr, dt);   // 실제 선회는 각속도 상한(가까울 땐 보강)으로 묶는다
   px+=vx*dt; py+=vy*dt;
 }
 /* ---------- v20: 삐약(헬로펫 병아리) 전용 아이들 리액션 ----------
@@ -1453,23 +1710,60 @@ function updateMotion(now,dt){
   // ---- movement ----
   let walking=false, speed=0;
   if(lure && !picked && !busy){
-    const dx=lure.x-px, dy=lure.y-py, d=Math.hypot(dx,dy);
-    if(d>70*SIZE){ if(!mv||!mv.lure) mv={x:clampX(lure.x-dx/d*52*SIZE), y:clampY(lure.y-dy/d*26*SIZE), speed:Math.min(320*SIZE,(150+d*.7)*SIZE), lure:true}; }
+    const clr=petClear();
+    const [lxp,lyp]=nearestFree(lure.x, lure.y, clr);   /* v25: 가구 위의 깃털도 가장 가까운 빈 바닥 쪽으로 쫓아간다 */
+    const dx=lxp-px, dy=lyp-py, d=Math.hypot(dx,dy);
+    if(d>70*SIZE){
+      const tx=clampX(lxp-dx/d*52*SIZE), ty=clampY(lyp-dy/d*26*SIZE);
+      const spd=Math.min(320*SIZE,(150+d*.7)*SIZE);
+      if(!mv||!mv.lure){ const m={x:tx,y:ty,speed:spd,lure:true,wantX:tx,wantY:ty}; if(assignMovePath(m,tx,ty)) mv=m; else mv=null; }
+      else if(Math.hypot((mv.wantX!=null?mv.wantX:mv.x)-tx,(mv.wantY!=null?mv.wantY:mv.y)-ty)>26 || NOW()-(mv.plannedAt||0)>420){ mv.speed=spd; mv.wantX=tx; mv.wantY=ty; pathQA.replans++; assignMovePath(mv,tx,ty); }
+    }
     else mv=null;
   }
   const tgt=(mv&&!picked&&!p.sleeping)?mv:null;
   if(tgt){
-    const dx=tgt.x-px, dy=tgt.y-py, d=Math.hypot(dx,dy)||1;
-    if(d<3*SIZE && Math.hypot(vx,vy)<40*SIZE){ px=tgt.x; py=tgt.y; vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
-    else{
-      const want=Math.min(tgt.speed, (d*3.2+26)*SIZE);   /* v14: 감속 거리·최소 속도를 몸높이 배율에 맞춤 */
-      const spNow=Math.hypot(vx,vy), prevAng=Math.atan2(vy,vx);
-      const k=1-Math.exp(-dt*8);
-      vx+=(dx/d*want-vx)*k; vy+=(dy/d*want-vy)*k;
-      /* v9: 걷는 중에는 조향 각속도를 제한 — 짧은 구간에서 방향이 홱 뒤집히지 않고 호를 그린다(목표가 가까우면 조금 더 빨리) */
-      if(spNow>40*SIZE) limitSteer(prevAng, d<70*SIZE?5.6:STEER_RATE, dt);
-      if(Math.hypot(vx,vy)*dt>=d && d<6*SIZE){ px=tgt.x;py=tgt.y;vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
-      else { px+=vx*dt; py+=vy*dt; }
+    if(!tgt.path || !tgt.path.length) assignMovePath(tgt, tgt.x, tgt.y);
+    /* v25: 격자 A* + 시야 단순화 웨이포인트를 따라가며 가구를 돌아간다 */
+    const WPA=Math.max(10, 12*SIZE);
+    let last=tgt.i>=tgt.path.length-1;
+    if(!last){
+      while(tgt.i<tgt.path.length-1 && Math.hypot(tgt.path[tgt.i].x-px, tgt.path[tgt.i].y-py)<WPA) tgt.i++;
+      last=tgt.i>=tgt.path.length-1;
+      if(!last){ const w0=tgt.path[tgt.i]; if(Math.hypot(w0.x-px,w0.y-py)<30 && (px-w0.x)*vx+(py-w0.y)*vy<0) { tgt.i++; last=tgt.i>=tgt.path.length-1; } }
+    }
+    const wp=tgt.path[tgt.i] || tgt.path[tgt.path.length-1];
+    const dx=wp.x-px, dy=wp.y-py, d=Math.hypot(dx,dy)||1;
+    /* 막힘 감지: 1.1초 넘게 가까워지지 않으면 다음 웨이포인트 → 경로 재계산 → 최후 구조 */
+    if(tgt.bestD==null || d<tgt.bestD-4 || tgt.lastI!==tgt.i){ tgt.bestD=d; tgt.stuckT=NOW(); tgt.lastI=tgt.i; }
+    else if(NOW()-tgt.stuckT>1100){
+      pathQA.stuckSkips++;
+      if(tgt.i<tgt.path.length-1){ tgt.i++; tgt.bestD=null; tgt.stuckT=NOW(); }
+      else if((tgt.stuckN||0)<2){ tgt.stuckN=(tgt.stuckN||0)+1; pathQA.replans++; const wx=(tgt.wantX!=null?tgt.wantX:tgt.x), wy=(tgt.wantY!=null?tgt.wantY:tgt.y); assignMovePath(tgt,wx,wy); tgt.bestD=null; tgt.stuckT=NOW(); }
+      else { pathQA.rescues++; const ns=nearestFree(tgt.x,tgt.y,petClear()); px=ns[0]; py=ns[1]; vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
+    }
+    if(mv===tgt){
+      const wp2=tgt.path[tgt.i] || tgt.path[tgt.path.length-1];
+      const ddx=wp2.x-px, ddy=wp2.y-py, dd=Math.hypot(ddx,ddy)||1;
+      if(last && dd<3*SIZE && Math.hypot(vx,vy)<40*SIZE){ px=tgt.x; py=tgt.y; vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
+      else{
+        let want=last ? Math.min(tgt.speed, (dd*3.2+26)*SIZE) : tgt.speed;   /* v14: 감속 거리·최소 속도 · v25: 중간 웨이포인트는 순항 */
+        const spNow=Math.hypot(vx,vy), prevAng=Math.atan2(vy,vx);
+        const dirH=Math.atan2(ddy,ddx);
+        const daA=spNow>1?angDiff(prevAng,dirH):0;
+        /* v9: 걷는 중에는 조향 각속도를 제한 — 짧은 구간에서 방향이 홱 뒤집히지 않고 호를 그린다(목표가 가까우면 조금 더 빨리)
+           v25: 우회 경로에서는 조금 더 빨리 돌고, 웨이포인트 가까이서는 궤도 없이 도착하도록 회전 보강 + 큰 꺾임 브레이크 */
+        let turn=(last&&dd<70*SIZE)?5.6:(tgt.path.length>1?4.4:STEER_RATE);
+        if(dd<110){
+          turn=Math.min(9, Math.max(turn, spNow/Math.max(dd*0.55, 9)));
+          want*=Math.max(0.25, 1-Math.abs(daA)/Math.PI*0.9);
+        }
+        const k=1-Math.exp(-dt*8);
+        vx+=(ddx/dd*want-vx)*k; vy+=(ddy/dd*want-vy)*k;
+        if(spNow>40*SIZE) limitSteer(prevAng, turn, dt);
+        if(last && Math.hypot(vx,vy)*dt>=dd && dd<6*SIZE){ px=tgt.x;py=tgt.y;vx=vy=0; const r=tgt.res; mv=null; r&&r(true); }
+        else { px+=vx*dt; py+=vy*dt; }
+      }
     }
   } else if(roamActive()){
     roamMove(dt);
@@ -1480,6 +1774,7 @@ function updateMotion(now,dt){
     else if(!picked){ px+=vx*dt; py+=vy*dt; }
   }
   px=clampX(px); py=clampY(py);
+  if(!picked) resolveObstacles(petClear());   /* v25: 경로가 스쳐도 footprint 안으로 파고들지 못하게 미는 안전망 */
   speed=Math.hypot(vx,vy);
   walking=!picked && !p.sleeping && speed>14*SIZE;
 
@@ -1611,7 +1906,7 @@ function updateMotion(now,dt){
   const np = poseNow();
   if(np!==pose){ pose=np; }
   wrap.style.transform = `translate3d(${(px-0).toFixed(1)}px,${(py).toFixed(1)}px,0) translate(-50%,-100%)`;
-  wrap.style.zIndex = String(10+Math.round(py));
+  wrap.style.zIndex = String(picked ? 2600 : (10+Math.round(py)));   /* v25: 들려 있을 땐 가구 위로 */
   placeShadowAndAcc();
 
   // sleeping zzz
@@ -1699,13 +1994,23 @@ function onMove(e){
     camX=clamp(pd.camX0-(e.clientX-pd.x)/Z, (maxX<=0?(WW-vw)/2:0), (maxX<=0?(WW-vw)/2:maxX));
     world.style.transform=`translate3d(${-camX*Z}px,0,0) scale(${Z})`; panUntil=NOW()+2500;
   }
-  if(pd.mode==='call'){ const [wx,wy]=toWorld(e.clientX,e.clientY); if(mv){ mv.x=clampX(wx); mv.y=clampY(wy); } }
+  if(pd.mode==='call'){ const [wx,wy]=toWorld(e.clientX,e.clientY); if(mv){ mv.wantX=clampX(wx); mv.wantY=clampY(wy); if(NOW()-(mv.plannedAt||0)>150){ pathQA.replans++; assignMovePath(mv, mv.wantX, mv.wantY); } } }   /* v25: 손가락을 따라 목표 갱신 + 경로 재계산 */
 }
 function onUp(e){
   if(!pd) return;
   const p=pd; pd=null; clearTimeout(p.hold);
   if(p.kind==='pet'){
-    if(p.pick){ picked=false; wrap.classList.remove('picked'); say(rnd(GENERAL.drop)); landBounce(); sndPop(); }
+    if(p.pick){
+      picked=false; wrap.classList.remove('picked'); vx=0; vy=0;
+      /* v25: 가구 안에 떨어뜨리면 가장 가까운 빈 바닥으로 자연스럽게 안착 */
+      const clr=petClear();
+      if(isFree(px,py,clr)){ say(rnd(GENERAL.drop)); landBounce(); sndPop(); }
+      else{
+        const [nx,ny]=nearestFree(px,py,clr);
+        if(Math.hypot(nx-px,ny-py)<2){ px=nx; py=ny; say(rnd(GENERAL.drop)); landBounce(); sndPop(); }
+        else { say(rnd(GENERAL.drop)); sndPop(); goTo(nx,ny,300).then(()=>{ landBounce(); }); }
+      }
+    }
     else if(p.moved<12){ tapPet(); }
     return;
   }
@@ -1763,7 +2068,7 @@ async function doFeed(f){
   if(f.c) addCookies(-f.c,true);
   busy=true; lure=null;
   try{
-    const fx0=clampX(px+(Math.random()*200-100)), fy0=clampY(py+(Math.random()*40-20));
+    let [fx0,fy0]=nearestFree(clampX(px+(Math.random()*200-100)), clampY(py+(Math.random()*40-20)), petClear());   /* v25: 밥그릇이 가구 안에 떨어지면 빈 바닥으로 */
     const e=document.createElement('div'); e.className='food'; e.textContent=f.e;
     e.style.left=fx0+'px'; e.style.top=(fy0-300)+'px'; e.style.transition='top .55s cubic-bezier(.4,0,.8,.6)'; items.appendChild(e);
     await wait(30); e.style.top=(fy0-16)+'px'; await wait(520); beep(420,.05);
@@ -1799,7 +2104,7 @@ function throwSnack(wx,wy){
   const p=P(); if(!p){ aim=null; return; }
   aim=null; hint('',1);
   if(wy<HZ+30) wy=HZ+60;
-  wx=clampX(wx); wy=clampY(wy);
+  [wx,wy]=nearestFree(clampX(wx), clampY(wy), petClear()+6);   /* v25: 간식이 가구 footprint 안에 떨어지지 않게 빈 바닥으로 보정 */
   busy=true;
   /* v10: 간식은 바닥에 닿아도 사라지지 않는다 — 펫이 다가와 먹을 때까지 바닥/러그 위에 남아 있다 */
   const el=document.createElement('div'); el.className='toy treat'; el.textContent=rnd(['🍪','🍖','🥕','🍓','🍩']);
@@ -1898,7 +2203,7 @@ async function doPlay(){
   busy=true; lure=null; const toy=PETS[p.id].toy;
   try{
     for(let n=0;n<3;n++){
-      const tx=clampX(camX+vw*(.2+.6*Math.random())), ty=clampY(HZ+140+Math.random()*(YMAX-HZ-140));
+      let [tx,ty]=nearestFree(clampX(camX+vw*(.2+.6*Math.random())), clampY(HZ+140+Math.random()*(YMAX-HZ-140)), petClear()+6);   /* v25: 장난감이 가구 안에 떨어지지 않게 */
       const e=document.createElement('div'); e.className='toy'; e.textContent=toy;
       e.style.zIndex=String(10+Math.round(ty)+2);
       e.style.left=(px)+'px'; e.style.top=(py-70*SIZE)+'px'; items.appendChild(e);
@@ -1952,6 +2257,7 @@ function applyRoom(){
   $('#wall .paper').style.background=wall.css;
   $('#floor').style.background=floor.css;
   $('#props').innerHTML=D.props.map(id=>{ const p=PROPS.find(x=>x.id===id); return `<div class="prop" style="left:${p.x}px;top:${p.y}px;font-size:${p.s}px;z-index:${10+Math.round(p.y)}">${p.e}</div>`; }).join('');
+  syncPropObstacles(); applyDepthSort();   /* v25: 바닥 소품 충돌 영역 갱신 + 가구·펫 Y정렬 z-index */
   const h=new Date().getHours(); const night=h>=19||h<6;
   $('#night').classList.toggle('on',night); $('#lampGlow').classList.toggle('on',night);
   $('#window').classList.toggle('night',night); $('#sky').classList.toggle('night',night);
@@ -2016,7 +2322,7 @@ function openAdopt(){
   });
 }
 function variantReset(){ pose='happy'; }
-function placePet(){ syncSize(); px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); isWalking=false; resetRig(); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5}; roamHold=0; snapCam(); drawPet(true); }
+function placePet(){ syncSize(); px=560; py=1010; vx=vy=0; mv=null; lure=null; stopCute(); pose='happy'; walkFrame=0; anim={row:3,col:0,mirror:false}; resetAngle(Math.PI/2); isWalking=false; resetRig(); drawnKey=''; lastFrameCol=-1; lastRow=-1; lastMirror=false; roam={state:'rest',t:1.1,x:560,y:1040,ang:Math.PI*0.5,path:null,i:0}; roamHold=0; snapCam(); drawPet(true); }
 function preloadPet(id){ loadSheet(id); }
 /* ---------- friend thumbnails (v11) ----------
    친구들 카드 사진이 iOS에서 빈 채로 남지 않도록 시작할 때 미리 받아 디코딩해 두고,
@@ -2137,7 +2443,7 @@ function openSettings(){
     <div class="row"><div class="e">✏️</div><div class="m"><b>이름 바꾸기</b><div>${p?p.name:''}</div></div><button class="pill" id="rn">바꾸기</button></div>
     <div class="row"><div class="e">📖</div><div class="m"><b>놀이 도움말</b><div>몽글펫과 노는 방법 다시 보기</div></div><button class="pill blue" id="help">보기</button></div>
     <div class="row"><div class="e">🧹</div><div class="m"><b>처음부터 다시</b><div>모든 기록이 지워져요</div></div><button class="pill gray" id="rs">초기화</button></div>
-    <div class="note">기록은 이 기기 안에만 저장돼요. (v24) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
+    <div class="note">기록은 이 기기 안에만 저장돼요. (v25) 홈 화면에 추가하면 앱처럼 열려요.<br>문의: 원희 님의 몽글펫 🐾</div>`,
   ()=>{
     $('#snd').onclick=()=>{ S.sound=!S.sound; save(); if(S.sound){ beep(660,.08); beep(990,.1,'sine',.05,.08); } openSettings(); };
     $('#rn').onclick=()=>{ if(!p) return; const v=prompt('새 이름을 입력해요 (8자까지)',p.name); if(v&&v.trim()){ p.name=v.trim().slice(0,8); save(); refresh(); closeSheet(); } };
@@ -2192,7 +2498,8 @@ function spawnTreasure(force){
   if(!P()||document.hidden) return;
   if(treasures.length>=3 && !force) return;
   let x,y,tries=0;
-  do{ x=clampX(camX+60+Math.random()*Math.max(120,vw-120)); y=YMIN+40+Math.random()*(YMAX-YMIN-80); tries++; }while(tries<24 && Math.hypot(x-px,y-py)<150);
+  do{ x=clampX(camX+60+Math.random()*Math.max(120,vw-120)); y=YMIN+40+Math.random()*(YMAX-YMIN-80); tries++; }while(tries<24 && (Math.hypot(x-px,y-py)<150 || !isFree(x,y,petClear()+4)));
+  [x,y]=nearestFree(x,y,petClear()+4);   /* v25: 보물도 가구 footprint 밖 빈 바닥에만 */
   const el=document.createElement('div'); el.className='treasure'; el.textContent=rnd(['✨','💫','⭐']);
   el.style.left=x+'px'; el.style.top=y+'px'; items.appendChild(el);
   const t={x,y,el,id:NOW()}; treasures.push(t);
@@ -2485,7 +2792,19 @@ window.MP = {
   adoptAll:()=>{ PET_IDS.forEach(id=>{ if(!S.pets[id]) S.pets[id]=newPet(id); }); save(); },
   setPose:(p)=>{pose=p;drawPet();}, stopAll:()=>{mv=null;lure=null;picked=false;aim=null;if(feather)endFeather();},
   roamState:()=>roam, roamOn:(on)=>{ roamHold=on?0:NOW()+1e9; if(on){ roam.state='rest'; roam.t=0.2; } },
-  roamTo:(x,y)=>{ roam.x=clampX(x); roam.y=clampY(y); roam.state='walk'; },
+  roamTo:(x,y)=>{ roam.x=clampX(x); roam.y=clampY(y); roam.path=null; roam.i=0; roam.state='walk'; },
+  /* v25 QA hooks: 충돌 영역·경로·깊이 정렬 검사용 */
+  obstacles:()=>roomObstacles().map(o=>({id:o.id,n:o.n,cx:o.cx,cy:o.cy,rx:o.rx,ry:o.ry,sort:o.sort,prop:!!o.prop})),
+  walkBounds:()=>({x0:XMIN,x1:XMAX,y0:YMIN,y1:YMAX}),
+  clearOf:(id)=>petClear(id),
+  isFreeAt:(x,y,id)=>isFree(x,y,petClear(id||(S&&S.cur))),
+  isFreeXY:(x,y,clr)=>isFree(x,y,clr),
+  nearestFreeAt:(x,y,id)=>nearestFree(x,y,petClear(id||(S&&S.cur))),
+  pathInfo:()=>({mv:mv&&{x:+mv.x.toFixed(1),y:+mv.y.toFixed(1),path:(mv.path||[]).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1)]),i:mv.i,lure:!!mv.lure},roam:{state:roam.state,x:+roam.x.toFixed(1),y:+roam.y.toFixed(1),path:(roam.path||[]).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1)]),i:roam.i}}),
+  pathQA:()=>Object.assign({},pathQA),
+  depthZ:()=>{ const out={pet:wrap.style.zIndex}; for(const o of ROOM_OBST){ const el=document.getElementById(o.id); if(el) out[o.id]=el.style.zIndex; } const xm=document.getElementById('xmas'); out.xmasZ=xm?getComputedStyle(xm).zIndex:'-'; return out; },
+  applyRoom:()=>applyRoom(),
+  setPet:(id)=>{ if(!S.pets[id]) S.pets[id]=newPet(id); S.cur=id; save(); placePet(); refresh(); drawPet(true); },
   roamHold:(ms)=>{ roamHold=NOW()+(ms||1500); if(roam.state==='walk'){roam.state='rest';roam.t=1;} },
   glass:()=>glassOn, glassInfo:()=>({on:glassOn,id:glassId,left:Math.max(0,glassUntil-NOW()),cd:glassCooldownLeft(),rub:glassRubCount}),
   glassShow:(ms)=>showGlassNuzzle(ms), glassClose:()=>closeGlassNuzzle(true), glassReset:()=>{ glassCooldownUntil=0; glassLastRub=0; glassRubCount=0; },
